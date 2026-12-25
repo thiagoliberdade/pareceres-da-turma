@@ -44,11 +44,15 @@ input[readonly]{border-style:dashed;font-weight:700}
 [hidden]{display:none!important}
 @media(max-width:560px){#lista button{grid-template-columns:minmax(0,1fr) 72px}#lista .bar{grid-row:2;grid-column:1/-1}}
 </style></head><body>
-<header><h1>Pareceres da turma</h1><p id="estado" class="note" role="status">Carregando os alunos...</p><p id="nuvem" class="note" role="status"></p></header>
+<header><h1>Pareceres da turma</h1><p id="estado" class="note" role="status">Carregando os alunos...</p><p id="nuvem" class="note" role="status"></p><button id="sair" style="margin-top:12px" hidden>Sair</button></header>
 <main>
+<section id="porta" hidden><h2 id="ptit"></h2><p id="ptxt" class="note" style="max-width:60ch"></p>
+<form id="formS" class="g" style="margin:18px 0"><label id="lA">Senha<input id="senhaA" type="password" autocomplete="current-password"></label><label id="lN">Nova senha<input id="senhaN" type="password" autocomplete="new-password"></label><label id="lR">Repita a nova senha<input id="senhaR" type="password" autocomplete="new-password"></label><button id="okS" class="go">Entrar</button><button type="button" id="cancS" hidden>Cancelar</button></form>
+<p id="smsg" class="note warn" role="status"></p><button type="button" id="esqueci" hidden>Esqueci a senha</button></section>
+<div id="app" hidden>
 <p id="leitura" class="note" role="status"></p>
 <div id="inicio" hidden>
-<div class="row topo"><button id="novaT" class="go">Adicionar turma</button><button id="exportar" disabled>Guardar cópia dos dados</button><button id="importar">Abrir cópia dos dados</button><button id="ligar">Ligar ao GitHub</button><button id="desligar" hidden>Desligar do GitHub</button></div>
+<div class="row topo"><button id="novaT" class="go">Adicionar turma</button><button id="exportar" disabled>Guardar cópia dos dados</button><button id="importar">Abrir cópia dos dados</button><button id="ligar">Ligar ao GitHub</button><button id="desligar" hidden>Desligar do GitHub</button><button id="mudarS">Mudar a senha</button></div>
 <p id="onde" class="note"></p>
 <form id="formC" class="g" style="margin:18px 0" hidden><label>Chave de acesso do GitHub<input id="chave" type="password" autocomplete="off" spellcheck="false" required></label><button id="okC" class="go">Ligar</button><button type="button" id="cancC">Cancelar</button></form>
 <input id="arq" type="file" accept=".json,application/json" hidden aria-label="Cópia dos dados">
@@ -82,7 +86,7 @@ input[readonly]{border-style:dashed;font-weight:700}
 <section><h3>Parecer final do ano</h3><div class="row"><button id="gerarF" class="go">Copiar pedido do parecer final</button><span id="fmsg" class="note" role="status"></span></div>
 <textarea id="final" rows="11" aria-label="Parecer final do ano"></textarea><p id="lfinal" class="note"></p></section>
 <section><div class="row"><button id="pdf" class="go">Baixar PDF</button><button id="apagar">Apagar aluno</button><span id="pmsg" class="note" role="status"></span></div></section>
-</div></div></main>
+</div></div></div></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 <script>{
 const $=i=>document.getElementById(i),US=['u1','u2','u3','u4'],UN=['Primeira unidade','Segunda unidade','Terceira unidade','Quarta unidade'];
@@ -114,15 +118,28 @@ async function baixar(list,nome,out){
  if(!J())return out('O gerador de PDF não carregou. Recarregue a página.');
  try{salvarArq(nome.replace(/[\\/:*?"<>|]/g,'')+'.pdf',mkpdf(list).output('blob'));out('PDF gerado.')}catch{out('Não consegui gerar o PDF. Tente de novo.')}
 }
+// ---------- cofre: tudo o que fica neste navegador é cifrado com a senha (PBKDF2 + AES-GCM)
+const META='pareceres-cofre',PRE='cofre:',ITER=600000,SUB=globalThis.crypto?.subtle;
+const p64=u=>{let b='';for(let i=0;i<u.length;i+=8192)b+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(b)},u64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),acaso=n=>crypto.getRandomValues(new Uint8Array(n));
+const aes=k=>SUB.importKey('raw',k,'AES-GCM',false,['encrypt','decrypt']);
+async function cifra(k,u){const iv=acaso(12);return p64(iv)+'.'+p64(new Uint8Array(await SUB.encrypt({name:'AES-GCM',iv},k,u)))}
+async function decifra(k,s){const[iv,d]=s.split('.');return new Uint8Array(await SUB.decrypt({name:'AES-GCM',iv:u64(iv)},k,u64(d)))}
+async function daSenha(senha,sal,i){const b=await SUB.importKey('raw',new TextEncoder().encode(senha.normalize('NFC')),'PBKDF2',false,['deriveBits']);return aes(await SUB.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:sal,iterations:i},b,256))}
+async function embrulha(senha,raw){const sal=acaso(16);return JSON.stringify({v:1,s:p64(sal),i:ITER,k:await cifra(await daSenha(senha,sal,ITER),raw)})}
+async function abreMeta(senha){const m=JSON.parse(localStorage.getItem(META)),k=await daSenha(senha,u64(m.s),m.i);try{return await decifra(k,m.k)}catch{throw Error('senha')}}
+const cofre={m:new Map(),dk:null,fila:Promise.resolve(),pen:{},
+ getItem(k){return this.m.get(k)??null},setItem(k,v){this.m.set(k,v);return this.grava(k)},removeItem(k){this.m.delete(k);return this.grava(k)},
+ grava(k){this.pen[k]=(this.pen[k]||0)+1;const p=this.fila.then(async()=>{try{if(this.m.has(k)){const c=await cifra(this.dk,new TextEncoder().encode(this.m.get(k)));localStorage.setItem(PRE+k,c)}else localStorage.removeItem(PRE+k)}finally{this.pen[k]--}});this.fila=p.catch(()=>{});return p},
+ async le(k){const c=localStorage.getItem(PRE+k);if(c==null)this.m.delete(k);else{const v=new TextDecoder().decode(await decifra(this.dk,c));if(!this.pen[k])this.m.set(k,v)}}};
 // ---------- dados neste navegador
 const CHAVE='pareceres-turma-2026',CAMPOS=[...FIELDS,'faltas','aviso'];let avisar=()=>{};
 const salvarArq=(n,b)=>{const a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)};
-const ler=()=>JSON.parse(localStorage.getItem(CHAVE)||'{}'),gravar=t=>{localStorage.setItem(CHAVE,JSON.stringify(t));avisar(t);agendar()};
+const ler=()=>JSON.parse(cofre.getItem(CHAVE)||'{}'),gravar=t=>{const p=cofre.setItem(CHAVE,JSON.stringify(t));avisar(t);agendar();return p};
 // turmas: a lista fica separada dos alunos; aluno sem turma (cópias antigas) vai para o Pré 2
 const CHAVET='pareceres-turmas-2026',PADRAO={pre1:{nome:'Pré 1',etapa:'infantil'},pre2:{nome:'Pré 2',etapa:'infantil'},ano3:{nome:'3º ano',etapa:'fundamental'}};
-const lerT=()=>{const t=JSON.parse(localStorage.getItem(CHAVET)||'null');return t&&typeof t==='object'?t:structuredClone(PADRAO)},gravarT=t=>{localStorage.setItem(CHAVET,JSON.stringify(t));turmas=t;agendar()};
-const local={doc:id=>({async set(d){const t=ler();t[id]=d;gravar(t)},async update(d){const t=ler();if(!t[id])throw Error('sem aluno');t[id]={...t[id],...d};gravar(t)},async delete(){const t=ler();delete t[id];gravar(t)}})};
-addEventListener('storage',e=>{if(e.key===CHAVE||e.key===CHAVET||e.key===null)avisar(ler())});
+const lerT=()=>{const t=JSON.parse(cofre.getItem(CHAVET)||'null');return t&&typeof t==='object'?t:structuredClone(PADRAO)},gravarT=t=>{const p=cofre.setItem(CHAVET,JSON.stringify(t));turmas=t;agendar();return p};
+const local={doc:id=>({async set(d){const t=ler();t[id]=d;await gravar(t)},async update(d){const t=ler();if(!t[id])throw Error('sem aluno');t[id]={...t[id],...d};await gravar(t)},async delete(){const t=ler();delete t[id];await gravar(t)}})};
+addEventListener('storage',async e=>{if(!cofre.dk){if(e.key===META)location.reload();return}if(e.key===null||e.key===META&&!e.newValue)return location.reload();if(!e.key.startsWith(PRE))return;const k=e.key.slice(PRE.length);if(cofre.pen[k])return;try{await cofre.le(k)}catch{return}if(k===CHAVE||k===CHAVET)avisar(ler());painel()});
 // ---------- salvar
 function edit(id,patch){pend[id]={...pend[id],...patch};clearTimeout(timer);timer=setTimeout(flush,700);if(ready)$('estado').textContent='Salvando...'}
 function flush(){clearTimeout(timer);if(!db)return;const p=pend;for(const id of Object.keys(p)){const data={...p[id]};if(!Object.keys(data).length)continue;
@@ -152,10 +169,10 @@ $('turma').addEventListener('input',()=>{const k=$('turma').value;edit(sel,{turm
 function formT(k){editando=k;$('nomeT').value=k?turmas[k].nome:'';$('etapaT').value=k?turmas[k].etapa:'infantil';$('formT').hidden=false;$('nomeT').focus()}
 $('novaT').onclick=()=>formT(null);$('cancT').onclick=()=>$('formT').hidden=true;
 $('editT').onclick=()=>{const k=tur;$('voltarT').click();formT(k)};
-$('formT').onsubmit=e=>{e.preventDefault();const nome=clean($('nomeT').value),t=lerT();if(!nome)return L('Escreva o nome da turma.');
+$('formT').onsubmit=async e=>{e.preventDefault();const nome=clean($('nomeT').value),t=lerT();if(!nome)return L('Escreva o nome da turma.');
  if(Object.keys(t).some(k=>k!==editando&&t[k].nome.toLocaleLowerCase('pt-BR')===nome.toLocaleLowerCase('pt-BR')))return L('Já existe uma turma com esse nome.');
- t[editando||'t'+Date.now().toString(36)]={nome,etapa:$('etapaT').value};try{gravarT(t);$('formT').hidden=true;tela();L(editando?'Turma atualizada.':'Turma adicionada.')}catch{L('Não consegui salvar neste navegador.')}};
-$('apagarT').onclick=()=>{const k=tur;if(Object.keys(al).some(i=>cur(i).turma===k)||!confirm(`Apagar a turma ${turmas[k].nome}?`))return;const t=lerT();delete t[k];try{gravarT(t);$('voltarT').click();L('Turma apagada.')}catch{L('Não consegui salvar neste navegador.')}};
+ t[editando||'t'+Date.now().toString(36)]={nome,etapa:$('etapaT').value};try{await gravarT(t);$('formT').hidden=true;tela();L(editando?'Turma atualizada.':'Turma adicionada.')}catch{L('Não consegui salvar neste navegador.')}};
+$('apagarT').onclick=async()=>{const k=tur;if(Object.keys(al).some(i=>cur(i).turma===k)||!confirm(`Apagar a turma ${turmas[k].nome}?`))return;const t=lerT();delete t[k];try{await gravarT(t);$('voltarT').click();L('Turma apagada.')}catch{L('Não consegui salvar neste navegador.')}};
 for(const f of FIELDS)$(f).addEventListener('input',()=>{let v=$(f).value;if(f==='turma')return;if(f==='letivos'||f==='ausencias')v=v===''?null:Number(v);edit(sel,{[f]:v});numeros();});
 // ---------- adicionar, guardar e abrir cópia
 const L=t=>$('leitura').textContent=t;
@@ -170,7 +187,7 @@ $('arq').onchange=async()=>{const f=$('arq').files[0];$('arq').value='';if(!f)re
  try{const{alunos:n,turmas:nt}=validar(JSON.parse(await f.text()));
   flush();await chain;const t=ler(),rep=Object.keys(n).filter(id=>t[id]).length;
   if(rep&&!confirm(`${rep} aluno(s) já estão neste navegador e serão trocados pelos da cópia. Continuar?`))return L('Nada foi alterado.');
-  gravarT({...lerT(),...nt});gravar({...t,...n});L(`${Object.keys(n).length} aluno(s) carregado(s).`)}catch{L('Não consegui abrir: o arquivo não é uma cópia deste app ou o navegador não deixou salvar.')}};
+  const p1=gravarT({...lerT(),...nt}),p2=gravar({...t,...n});await Promise.all([p1,p2]);L(`${Object.keys(n).length} aluno(s) carregado(s).`)}catch{L('Não consegui abrir: o arquivo não é uma cópia deste app ou o navegador não deixou salvar.')}};
 let del=0;function resetDel(){del=0;$('apagar').textContent='Apagar aluno'}
 $('apagar').onclick=async()=>{if(!del){del=1;$('apagar').textContent='Confirmar: apagar para sempre';setTimeout(resetDel,6000);return}const id=sel;resetDel();delete pend[id];try{await chain;await db.doc(id).delete();delete al[id];sel=null;ver=false;tela();if(location.hash==='#aluno')location.hash='turma'}catch{$('pmsg').textContent='Não consegui apagar.'}};
 $('pdf').onclick=()=>{const a=cur(sel),f=falta(a),m=t=>$('pmsg').textContent=t+(f.length?' Ainda falta: '+f.join(', ')+'.':'');baixar([a],'Parecer 2026 - '+(a.nome||'aluno'),m)};
@@ -209,7 +226,7 @@ function vozNavegador(){const R=window.SpeechRecognition||window.webkitSpeechRec
 // ---------- repositório privado no GitHub
 // A chave fica só neste navegador. Nada é enviado se o repositório não estiver privado.
 const REPO='thiagoliberdade/pareceres-dados',ARQ='dados.json',API='https://api.github.com/repos/'+REPO,CK='pareceres-chave',CB='pareceres-base-2026';
-const chave=()=>localStorage.getItem(CK),N=t=>$('nuvem').textContent=t,erro=(c,m)=>Object.assign(Error(m||c),{c});
+const chave=()=>cofre.getItem(CK),N=t=>$('nuvem').textContent=t,erro=(c,m)=>Object.assign(Error(m||c),{c});
 let tn,rodando=false,denovo=false;
 async function api(p,o={}){let r;try{r=await fetch(API+p,{...o,cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+(o.k||chave()),...(o.body?{'Content-Type':'application/json'}:{})}})}catch{throw erro('rede')}
  if(r.status===404)return null;if(r.status===401)throw erro('chave');if(r.status===409||r.status===422)throw erro('conflito');if(r.status===403||r.status===429)throw erro('negado');if(!r.ok)throw erro('servidor');return r.json()}
@@ -231,36 +248,62 @@ async function baixarDados(base){
 async function privado(k){const r=await api('',{k});if(!r)throw erro('acesso');if(r.private!==true)throw erro('publico')}
 async function uma(){
  await privado();
- const cru=localStorage.getItem(CHAVE),bs=cru&&JSON.parse(localStorage.getItem(CB)||'null'),R=await baixarDados(bs);
+ const cru=cofre.getItem(CHAVE),bs=cru&&JSON.parse(cofre.getItem(CB)||'null'),R=await baixarDados(bs);
  flush();await chain;
- const lt=localStorage.getItem(CHAVET),la=arruma(ler()),t=lt?lerT():Object.keys(R.t).length?{}:lerT();let vence=false;
+ const lt=cofre.getItem(CHAVET),la=arruma(ler()),t=lt?lerT():Object.keys(R.t).length?{}:lerT();let vence=false;
  if(!bs){const d=Object.keys(la).filter(i=>R.a[i]&&!igual(la[i],R.a[i],CAMPOS)).length;
   if(d)vence=!confirm(`${d} aluno(s) estão diferentes neste navegador e no GitHub.\n\nOK: usar os dados do GitHub.\nCancelar: usar os dados deste navegador.`)}
  const M={t:juntar(bs?.t,t,R.t,CT,vence),a:juntar(bs?.a,la,R.a,CAMPOS,vence)};
  for(const a of Object.values(M.a))if(!M.t[a.turma]&&a.turma==='pre2')M.t.pre2=PADRAO.pre2;
  if(!chave())return;
- localStorage.setItem(CB,JSON.stringify({t:R.t,a:R.a}));localStorage.setItem(CHAVET,JSON.stringify(M.t));localStorage.setItem(CHAVE,JSON.stringify(M.a));avisar(M.a);
+ const ps=[cofre.setItem(CB,JSON.stringify({t:R.t,a:R.a})),cofre.setItem(CHAVET,JSON.stringify(M.t)),cofre.setItem(CHAVE,JSON.stringify(M.a))];avisar(M.a);await Promise.all(ps);
  if(R.novo||!mesmo(M.t,R.t,CT)||!mesmo(M.a,R.a,CAMPOS)){N('Enviando ao GitHub...');
   const foto=JSON.stringify(M),p=await api('/contents/'+ARQ,{method:'PUT',body:JSON.stringify({message:'Atualiza os pareceres',content:b64(JSON.stringify({app:'pareceres-da-turma',versao:2,turmas:M.t,alunos:M.a},null,1)),...(R.sha?{sha:R.sha}:{})})});
-  if(!p)throw erro('negado');if(chave())localStorage.setItem(CB,foto)}}
+  if(!p)throw erro('negado');if(chave())cofre.setItem(CB,foto)}}
 const MOT={rede:'Sem internet. O que você mudou está salvo neste navegador e será enviado depois.',chave:'A chave do GitHub venceu ou foi apagada. Crie outra e ligue de novo. Seus dados estão salvos neste navegador.',acesso:'Essa chave não alcança o repositório pareceres-dados. Confira a escolha do repositório ao criar a chave.',publico:'O repositório pareceres-dados está público. Nada foi enviado. Torne-o privado no GitHub.',negado:'O GitHub não deixou salvar. A chave precisa da permissão Contents: Read and write.',formato:'O arquivo no GitHub não abriu direito. Nada foi alterado lá.',conflito:'Outro aparelho está salvando agora. Vou tentar de novo.',servidor:'O GitHub não respondeu direito. Vou tentar de novo.'};
-async function sincronizar(){clearTimeout(tn);if(!chave())return;if(rodando){denovo=true;return}rodando=true;denovo=false;N('Conferindo o GitHub...');
+async function sincronizar(){clearTimeout(tn);if(!cofre.dk||!chave())return;if(rodando){denovo=true;return}rodando=true;denovo=false;N('Conferindo o GitHub...');
  try{for(let i=0;;i++)try{await uma();break}catch(e){if(e.c!=='conflito'||i>2)throw e}
   if(chave())N('Salvo no GitHub às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.')}
- catch(e){N(MOT[e.c]||'Não consegui salvar no GitHub. Guarde uma cópia dos dados.');if(['conflito','servidor','rede'].includes(e.c))tn=setTimeout(sincronizar,60000);if(e.c==='chave'){localStorage.removeItem(CK);painel()}}
+ catch(e){N(MOT[e.c]||'Não consegui salvar no GitHub. Guarde uma cópia dos dados.');if(['conflito','servidor','rede'].includes(e.c))tn=setTimeout(sincronizar,60000);if(e.c==='chave'){cofre.removeItem(CK);painel()}}
  finally{rodando=false;if(denovo)agendar()}}
 function agendar(){if(!chave())return;clearTimeout(tn);tn=setTimeout(sincronizar,4000)}
 function painel(){const on=!!chave();$('ligar').hidden=on;$('desligar').hidden=!on;if(on)$('formC').hidden=true;$('onde').textContent=on?'Os dados ficam neste navegador e no seu repositório privado do GitHub.':'Os dados ficam só neste navegador. Guarde uma cópia sempre que terminar de trabalhar, ou ligue ao GitHub.'}
 $('ligar').onclick=()=>{$('formC').hidden=false;$('chave').focus()};$('cancC').onclick=()=>{$('chave').value='';$('formC').hidden=true};
 $('formC').onsubmit=async e=>{e.preventDefault();const k=$('chave').value.trim();if(!/^github_pat_\w+$/.test(k))return N('Essa chave não parece certa. Ela começa com github_pat_.');
- $('okC').disabled=true;N('Conferindo a chave...');try{await privado(k);localStorage.setItem(CK,k);$('chave').value='';painel();await sincronizar()}catch(x){N(x.c==='chave'?'O GitHub não aceitou essa chave. Copie de novo e tente outra vez.':MOT[x.c]||'Não consegui ligar.')}finally{$('okC').disabled=false}};
-$('desligar').onclick=async()=>{if(!confirm('Desligar o GitHub deste navegador? Os dados continuam no repositório privado.'))return;await sincronizar();const b=JSON.parse(localStorage.getItem(CB)||'null'),limpo=b&&mesmo(b.a,arruma(ler()),CAMPOS)&&mesmo(b.t,lerT(),CT);
- localStorage.removeItem(CK);localStorage.removeItem(CB);clearTimeout(tn);painel();N('GitHub desligado neste navegador.');
- if(limpo&&confirm('Apagar também os dados dos alunos deste navegador? Escolha OK se o computador não é só seu. Eles continuam no GitHub.')){pend={};localStorage.removeItem(CHAVE);localStorage.removeItem(CHAVET);avisar({})}};
+ $('okC').disabled=true;N('Conferindo a chave...');try{await privado(k);cofre.setItem(CK,k);$('chave').value='';painel();await sincronizar()}catch(x){N(x.c==='chave'?'O GitHub não aceitou essa chave. Copie de novo e tente outra vez.':MOT[x.c]||'Não consegui ligar.')}finally{$('okC').disabled=false}};
+$('desligar').onclick=async()=>{if(!confirm('Desligar o GitHub deste navegador? Os dados continuam no repositório privado.'))return;await sincronizar();const b=JSON.parse(cofre.getItem(CB)||'null'),limpo=b&&mesmo(b.a,arruma(ler()),CAMPOS)&&mesmo(b.t,lerT(),CT);
+ cofre.removeItem(CK);cofre.removeItem(CB);clearTimeout(tn);painel();N('GitHub desligado neste navegador.');
+ if(limpo&&confirm('Apagar também os dados dos alunos deste navegador? Escolha OK se o computador não é só seu. Eles continuam no GitHub.')){pend={};cofre.removeItem(CHAVE);cofre.removeItem(CHAVET);avisar({})}};
+// ---------- senha de entrada
+let modo='';const TODAS=[CHAVE,CHAVET,CK,CB],S=t=>$('smsg').textContent=t;
+function porta(m){modo=m;const c=m==='criar',e=m==='entrar';$('porta').hidden=false;$('app').hidden=true;$('sair').hidden=true;$('estado').textContent='';S('');
+ $('ptit').textContent=c?'Crie a senha deste navegador':e?'Digite a senha para entrar':'Mudar a senha';
+ $('ptxt').textContent=e?'':'Use pelo menos 8 caracteres. A senha protege os dados guardados neste navegador e não é enviada a ninguém. Não dá para recuperar uma senha esquecida: anote em um lugar seguro.';
+ $('lA').hidden=c;$('lN').hidden=$('lR').hidden=e;$('senhaA').required=!c;$('senhaN').required=$('senhaR').required=!e;$('okS').textContent=c?'Criar senha e entrar':e?'Entrar':'Salvar nova senha';$('esqueci').hidden=!e;$('cancS').hidden=m!=='mudar';
+ for(const i of['senhaA','senhaN','senhaR'])$(i).value='';$(c?'senhaN':'senhaA').focus()}
+function entrou(){$('porta').hidden=true;$('app').hidden=false;$('sair').hidden=false;for(const i of['senhaA','senhaN','senhaR'])$(i).value=''}
+$('formS').onsubmit=async ev=>{ev.preventDefault();const a=$('senhaA').value,n=$('senhaN').value;if(modo!=='entrar'){if(n.trim().length<8)return S('A senha precisa ter pelo menos 8 caracteres.');if(n!==$('senhaR').value)return S('As duas senhas não são iguais.')}
+ $('okS').disabled=true;S('Aguarde...');try{
+  if(modo==='criar'){const raw=acaso(32),k=await aes(raw),meta=await embrulha(n,raw),velhos=TODAS.map(i=>[i,localStorage.getItem(i)]).filter(x=>x[1]!=null),novos=[];
+   for(const[i,v]of velhos){const c=await cifra(k,new TextEncoder().encode(v));if(new TextDecoder().decode(await decifra(k,c))!==v)throw Error('cifra');novos.push([PRE+i,c])}
+   if(localStorage.getItem(META))return location.reload();
+   try{for(const[i,c]of novos)localStorage.setItem(i,c);localStorage.setItem(META,meta)}catch(x){for(const[i]of novos)localStorage.removeItem(i);throw x}
+   for(const[i]of velhos)localStorage.removeItem(i);cofre.dk=k}
+  else{const raw=await abreMeta(a);if(modo==='mudar'){localStorage.setItem(META,await embrulha(n,raw));entrou();tela();return L('Senha trocada.')}cofre.dk=await aes(raw)}
+  for(const i of TODAS)await cofre.le(i);entrou();iniciar()
+ }catch(x){S(x.message==='senha'?'Senha errada. Tente de novo.':'Não consegui abrir os dados neste navegador. Nada foi apagado.');$('senhaA').select()}finally{$('okS').disabled=false}};
+$('esqueci').onclick=()=>{if(!confirm('Sem a senha não dá para abrir os dados deste navegador. Posso apagá-los para você começar de novo.\n\nO que está no GitHub ou em uma cópia guardada continua a salvo. O que só existe aqui será perdido.'))return;if(!confirm('Confirma? Apagar para sempre os dados deste navegador.'))return;
+ for(const i of TODAS)localStorage.removeItem(PRE+i);localStorage.removeItem(META);location.reload()};
+$('cancS').onclick=()=>{entrou();tela()};$('mudarS').onclick=()=>porta('mudar');
+async function trancar(){if(!cofre.dk)return;if(recId)dict?.stop();flush();await chain;await cofre.fila;if(Object.keys(pend).length)return L('Ainda há mudanças que não consegui salvar. Guarde uma cópia dos dados antes de sair.');history.replaceState(null,'',location.pathname);location.reload()}
+$('sair').onclick=trancar;
+// sem uso por 15 minutos, pede a senha de novo
+let uso=Date.now();for(const e of['pointerdown','keydown','wheel','touchstart'])addEventListener(e,()=>uso=Date.now(),{passive:true,capture:true});
+setInterval(()=>{if(recId)uso=Date.now();if(Date.now()-uso>9e5){uso=Date.now();trancar()}},15000);
 // ---------- início
 db=local;voz(vozNavegador());
 avisar=t=>{turmas=lerT();if(Object.values(t).some(a=>!turmas[a.turma])){if(!turmas.pre2)turmas={...turmas,pre2:PADRAO.pre2};for(const a of Object.values(t))if(!turmas[a.turma])a.turma='pre2'}al=t;ready=true;$('estado').textContent='';tela()};
-try{avisar(ler())}catch{$('estado').textContent='Este navegador não deixou abrir os dados. Saia da janela anônima e tente de novo.'}
 addEventListener('visibilitychange',()=>{if(document.hidden)flush();else sincronizar()});
-addEventListener('online',sincronizar);painel();if(ready)sincronizar();
+addEventListener('online',sincronizar);function iniciar(){try{avisar(ler())}catch{$('estado').textContent='Este navegador não deixou abrir os dados. Saia da janela anônima e tente de novo.'}painel();if(ready)sincronizar()}
+if(!SUB)$('estado').textContent='Este navegador é antigo demais para proteger os dados. Atualize-o ou use o Chrome.';else try{porta(localStorage.getItem(META)?'entrar':'criar')}catch{$('estado').textContent='Este navegador não deixou abrir os dados. Saia da janela anônima e tente de novo.'}
 }</script></body></html>

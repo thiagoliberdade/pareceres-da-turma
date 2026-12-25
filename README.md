@@ -3,6 +3,6 @@
 App em um único arquivo HTML para professoras: turmas, frequência, relato por voz, textos das quatro unidades, parecer final e PDF.
 
 - Abra o site no Chrome.
-- Os dados ficam no navegador. Com "Ligar ao GitHub", também são salvos em um repositório **privado**, usando uma chave que só a dona da conta tem.
+- Os dados ficam no navegador, cifrados com a senha de entrada. Com "Ligar ao GitHub", também são salvos em um repositório **privado**, usando uma chave que só a dona da conta tem.
 - **Nunca envie para este repositório** as chaves, as cópias dos dados, as fotos das fichas ou os PDFs: eles têm informações de crianças.
 - O gerador de PDF e as fontes são carregados da internet. No Chrome, o ditado usa o serviço de voz do navegador.
