@@ -44,7 +44,7 @@ input[readonly]{border-style:dashed;font-weight:700}
 [hidden]{display:none!important}
 @media(max-width:560px){#lista button{grid-template-columns:minmax(0,1fr) 72px}#lista .bar{grid-row:2;grid-column:1/-1}}
 </style></head><body>
-<header><h1>Pareceres da turma</h1><p id="estado" class="note" role="status">Carregando os alunos...</p><p id="nuvem" class="note" role="status"></p><p id="quem" class="note"></p><button id="sair" style="margin-top:12px" hidden>Sair</button></header>
+<header><h1>Pareceres da turma</h1><p id="estado" class="note" role="status">Carregando os alunos...</p><p id="nuvem" class="note" role="status"></p><p id="quem" class="note"></p><div class="row" style="margin-top:12px"><button id="home" class="go" hidden>Início</button><button id="sair" hidden>Sair</button></div></header>
 <main>
 <section id="porta" hidden><h2 id="ptit"></h2><p id="ptxt" class="note" style="max-width:60ch"></p>
 <form id="formS" class="g" style="margin:18px 0"><label id="lU">Nome<input id="nomeU" autocomplete="username" maxlength="60" spellcheck="false"></label><label id="lA">Senha<input id="senhaA" type="password" autocomplete="current-password"></label><label id="lN">Nova senha<input id="senhaN" type="password" autocomplete="new-password"></label><label id="lR">Repita a nova senha<input id="senhaR" type="password" autocomplete="new-password"></label><button id="okS" class="go">Entrar</button><button type="button" id="cancS" hidden>Cancelar</button></form>
@@ -279,12 +279,12 @@ $('desligar').onclick=async()=>{if(!confirm('Desligar o GitHub deste navegador? 
 // ---------- nome e senha de entrada; cada nome tem um cofre próprio
 let modo='';const LOG='pareceres-acessos',TODAS=[CHAVE,CHAVET,CK,CB,LOG],S=t=>$('smsg').textContent=t,CS=['nomeU','senhaA','senhaN','senhaR'];
 const chaveNome=s=>clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),acha=n=>Object.entries(regs()).find(([,u])=>u.nome&&chaveNome(u.nome)===chaveNome(n)),semNome=()=>regs()['']&&!regs()[''].nome;
-function porta(m){modo=m;const c=m==='criar',e=m==='entrar',v=e&&semNome(),tem=Object.keys(regs()).length>0;$('porta').hidden=false;$('app').hidden=true;$('sair').hidden=true;$('quem').textContent='';$('estado').textContent='';S('');
+function porta(m){modo=m;const c=m==='criar',e=m==='entrar',v=e&&semNome(),tem=Object.keys(regs()).length>0;$('porta').hidden=false;$('app').hidden=true;$('sair').hidden=true;$('home').hidden=m!=='mudar';$('quem').textContent='';$('estado').textContent='';S('');
  $('ptit').textContent=c?'Cadastre seu nome e sua senha':e?'Entre com seu nome e sua senha':'Mudar a senha';
  $('ptxt').textContent=v?'Escreva seu nome e a senha que você já criou. A partir de agora, os dois ficam ligados.':e?'':(c?'Cada nome tem seus próprios alunos, separados dos outros. ':'')+'Use pelo menos 8 caracteres. A senha protege os dados guardados neste navegador e não é enviada a ninguém. Não dá para recuperar uma senha esquecida: anote em um lugar seguro.';
  $('lU').hidden=m==='mudar';$('lA').hidden=c;$('lN').hidden=$('lR').hidden=e;$('nomeU').required=m!=='mudar';$('senhaA').required=!c;$('senhaN').required=$('senhaR').required=!e;$('okS').textContent=c?'Cadastrar e entrar':e?'Entrar':'Salvar nova senha';$('esqueci').hidden=!e;$('cancS').hidden=m!=='mudar';$('cadastrar').hidden=!e||!!v;$('jatenho').hidden=!c||!tem;
  for(const i of CS)$(i).value='';$(m==='mudar'?'senhaA':'nomeU').focus()}
-function entrou(){$('porta').hidden=true;$('app').hidden=false;$('sair').hidden=false;$('quem').textContent='Entrou como '+regs()[cofre.id].nome+'.';for(const i of CS)$(i).value=''}
+function entrou(){$('porta').hidden=true;$('app').hidden=false;$('sair').hidden=$('home').hidden=false;$('quem').textContent='Entrou como '+regs()[cofre.id].nome+'.';for(const i of CS)$(i).value=''}
 function registrar(){let l=[];try{l=JSON.parse(cofre.getItem(LOG)||'[]')}catch{}l=[new Date().toISOString(),...l].slice(0,100);cofre.setItem(LOG,JSON.stringify(l)).catch(()=>{});$('acessos').replaceChildren(...l.map(d=>el('li','',new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))))}
 $('formS').onsubmit=async ev=>{ev.preventDefault();const a=$('senhaA').value,n=$('senhaN').value,nome=clean($('nomeU').value).slice(0,60);
  if(modo!=='mudar'&&!nome)return S('Escreva seu nome.');if(modo==='criar'&&acha(nome))return S('Esse nome já está cadastrado neste navegador. Clique em "Já tenho cadastro" para entrar.');
@@ -306,6 +306,7 @@ $('esqueci').onclick=()=>{const v=semNome(),x=v?['']:acha($('nomeU').value);if(!
 $('cancS').onclick=()=>{entrou();tela()};$('mudarS').onclick=()=>porta('mudar');
 async function trancar(){if(!cofre.dk)return;if(recId)dict?.stop();flush();await chain;await cofre.fila;if(Object.keys(pend).length)return L('Ainda há mudanças que não consegui salvar. Guarde uma cópia dos dados antes de sair.');history.replaceState(null,'',location.pathname);location.reload()}
 $('sair').onclick=trancar;
+$('home').onclick=()=>{if(!cofre.dk)return;if(!$('porta').hidden)entrou();if(ver)sair();tur=null;$('formT').hidden=true;L('');tela();if(location.hash&&location.hash!=='#turmas')location.hash='turmas';scrollTo(0,0)};
 // sem uso por 15 minutos, pede a senha de novo
 let uso=Date.now();for(const e of['pointerdown','keydown','wheel','touchstart'])addEventListener(e,()=>uso=Date.now(),{passive:true,capture:true});
 setInterval(()=>{if(recId)uso=Date.now();if(Date.now()-uso>9e5){uso=Date.now();trancar()}},15000);
