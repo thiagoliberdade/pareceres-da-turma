@@ -1,0 +1,5 @@
+# dados de crianças nunca entram no repositório
+*
+!.gitignore
+!index.html
+!README.md
