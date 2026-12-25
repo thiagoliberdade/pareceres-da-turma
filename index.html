@@ -3,6 +3,7 @@
 <title>Pareceres da turma</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; connect-src https://api.github.com; form-action 'none'; base-uri 'none'">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#13204a);--ink:light-dark(#17224d,#f4f5ff);--sun:light-dark(#ffcf33,#0c1636);--sunink:light-dark(#17224d,#ffd95c);--blue:light-dark(#1f4fd8,#7fa2ff);--onblue:light-dark(#fff,#0c1636);--red:light-dark(#d92f2f,#ff8d80);--line:light-dark(#c9cde0,#3d4c80);--field:light-dark(#fff,#1b2b5e)}
@@ -43,12 +44,13 @@ input[readonly]{border-style:dashed;font-weight:700}
 [hidden]{display:none!important}
 @media(max-width:560px){#lista button{grid-template-columns:minmax(0,1fr) 72px}#lista .bar{grid-row:2;grid-column:1/-1}}
 </style></head><body>
-<header><h1>Pareceres da turma</h1><p id="estado" class="note" role="status">Carregando os alunos...</p></header>
+<header><h1>Pareceres da turma</h1><p id="estado" class="note" role="status">Carregando os alunos...</p><p id="nuvem" class="note" role="status"></p></header>
 <main>
 <p id="leitura" class="note" role="status"></p>
 <div id="inicio" hidden>
-<div class="row topo"><button id="novaT" class="go">Adicionar turma</button><button id="exportar" disabled>Guardar cópia dos dados</button><button id="importar">Abrir cópia dos dados</button></div>
-<p class="note">Os dados ficam só neste navegador. Guarde uma cópia sempre que terminar de trabalhar.</p>
+<div class="row topo"><button id="novaT" class="go">Adicionar turma</button><button id="exportar" disabled>Guardar cópia dos dados</button><button id="importar">Abrir cópia dos dados</button><button id="ligar">Ligar ao GitHub</button><button id="desligar" hidden>Desligar do GitHub</button></div>
+<p id="onde" class="note"></p>
+<form id="formC" class="g" style="margin:18px 0" hidden><label>Chave de acesso do GitHub<input id="chave" type="password" autocomplete="off" spellcheck="false" required></label><button id="okC" class="go">Ligar</button><button type="button" id="cancC">Cancelar</button></form>
 <input id="arq" type="file" accept=".json,application/json" hidden aria-label="Cópia dos dados">
 <form id="formT" class="g" style="margin:18px 0" hidden><label>Nome da turma<input id="nomeT" autocomplete="off" maxlength="60" required></label><label>Etapa<select id="etapaT"><option value="infantil">Educação infantil</option><option value="fundamental">Ensino fundamental</option></select></label><button class="go">Salvar turma</button><button type="button" id="cancT">Cancelar</button></form>
 <div id="turmas"></div></div>
@@ -57,7 +59,7 @@ input[readonly]{border-style:dashed;font-weight:700}
 <h2 id="tituloT" style="margin-bottom:16px"></h2>
 <div class="row topo"><button id="novo" class="go">Adicionar aluno</button><button id="todos" disabled>PDF da turma inteira</button><button id="editT">Mudar nome ou etapa</button><button id="apagarT">Apagar turma</button></div>
 <div id="lista"></div>
-<div id="vazio" hidden><h2>Nenhum aluno nesta turma</h2><p style="margin-top:10px;max-width:60ch">Adicione um aluno. Para abrir uma cópia dos dados, volte às turmas.</p></div>
+<div id="vazio" hidden><h2>Nenhum aluno nesta turma</h2><p style="margin-top:10px;max-width:60ch">Adicione um aluno. Para trazer os alunos que você já tem, volte às turmas e ligue ao GitHub ou abra uma cópia dos dados.</p></div>
 </div>
 <div>
 <div id="nav" class="row" hidden><button id="voltar">Voltar à lista</button><button id="ant">Aluno anterior</button><button id="prox">Próximo aluno</button></div>
@@ -81,7 +83,7 @@ input[readonly]{border-style:dashed;font-weight:700}
 <textarea id="final" rows="11" aria-label="Parecer final do ano"></textarea><p id="lfinal" class="note"></p></section>
 <section><div class="row"><button id="pdf" class="go">Baixar PDF</button><button id="apagar">Apagar aluno</button><span id="pmsg" class="note" role="status"></span></div></section>
 </div></div></main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 <script>{
 const $=i=>document.getElementById(i),US=['u1','u2','u3','u4'],UN=['Primeira unidade','Segunda unidade','Terceira unidade','Quarta unidade'];
 $('unidades').innerHTML=US.map((u,i)=>`<section><h3>${UN[i]}</h3><textarea id="${u}" rows="9" aria-label="${UN[i]}"></textarea><p id="l${u}" class="note"></p></section>`).join('');
@@ -115,10 +117,10 @@ async function baixar(list,nome,out){
 // ---------- dados neste navegador
 const CHAVE='pareceres-turma-2026',CAMPOS=[...FIELDS,'faltas','aviso'];let avisar=()=>{};
 const salvarArq=(n,b)=>{const a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)};
-const ler=()=>JSON.parse(localStorage.getItem(CHAVE)||'{}'),gravar=t=>{localStorage.setItem(CHAVE,JSON.stringify(t));avisar(t)};
+const ler=()=>JSON.parse(localStorage.getItem(CHAVE)||'{}'),gravar=t=>{localStorage.setItem(CHAVE,JSON.stringify(t));avisar(t);agendar()};
 // turmas: a lista fica separada dos alunos; aluno sem turma (cópias antigas) vai para o Pré 2
 const CHAVET='pareceres-turmas-2026',PADRAO={pre1:{nome:'Pré 1',etapa:'infantil'},pre2:{nome:'Pré 2',etapa:'infantil'},ano3:{nome:'3º ano',etapa:'fundamental'}};
-const lerT=()=>{const t=JSON.parse(localStorage.getItem(CHAVET)||'null');return t&&typeof t==='object'?t:structuredClone(PADRAO)},gravarT=t=>{localStorage.setItem(CHAVET,JSON.stringify(t));turmas=t};
+const lerT=()=>{const t=JSON.parse(localStorage.getItem(CHAVET)||'null');return t&&typeof t==='object'?t:structuredClone(PADRAO)},gravarT=t=>{localStorage.setItem(CHAVET,JSON.stringify(t));turmas=t;agendar()};
 const local={doc:id=>({async set(d){const t=ler();t[id]=d;gravar(t)},async update(d){const t=ler();if(!t[id])throw Error('sem aluno');t[id]={...t[id],...d};gravar(t)},async delete(){const t=ler();delete t[id];gravar(t)}})};
 addEventListener('storage',e=>{if(e.key===CHAVE||e.key===CHAVET||e.key===null)avisar(ler())});
 // ---------- salvar
@@ -137,7 +139,7 @@ function inicio(){const ks=Object.keys(turmas).sort((a,b)=>(turmas[a].etapa===tu
 function entrar(k){tur=ultima=k;L('');tela();if(location.hash!=='#turma')location.hash='turma';scrollTo(0,0)}
 function numeros(){const a=cur(sel),p=pct(a),l=num(a.letivos),x=num(a.ausencias);$('titulo').textContent=a.nome||'Sem nome';$('faltas').textContent=a.faltas?'Faltas lidas na ficha: '+a.faltas:'';$('aviso').textContent=a.aviso?'Confira na ficha: '+a.aviso:'';$('presencas').value=p?l-x:'';$('pf').textContent=p?fmt(p.f):'--';$('pa').textContent=p?fmt(p.a):'--';$('bf').style.width=(p?p.f:0)+'%';$('ba').style.width=(p?p.a:0)+'%';$('avisoFreq').textContent=p?'':l!=null&&x!=null?'Confira: as ausências não podem passar dos dias letivos.':'Faltam os dias letivos e as ausências.';
  for(const u of[...US,'final']){const n=linhas(a[u]);$('l'+u).textContent=n?`${n} linhas no PDF`+(u!=='final'&&(n<8||n>10)?' (o combinado é de 8 a 10)':''):'';$('l'+u).className='note'+(n&&u!=='final'&&(n<8||n>10)?' warn':'')}}
-function campos(){const a=cur(sel);for(const f of FIELDS){const e=$(f),v=a[f]==null?'':String(a[f]);if((f==='turma'||document.activeElement!==e)&&e.value!==v)e.value=v}numeros()}
+function campos(){const a=cur(sel);for(const f of FIELDS){const e=$(f),v=a[f]==null?'':String(a[f]);if((document.activeElement!==e||(f!=='letivos'&&f!=='ausencias'))&&e.value!==v)e.value=v}numeros()}
 let ver=false; // false = lista geral, true = página do aluno
 function tela(){if(ver&&ready&&!al[sel])ver=false;if(tur&&!turmas[tur])tur=null;const f=ver&&!!al[sel];inicio();$('inicio').hidden=f||!!tur;$('geral').hidden=f||!tur;$('ficha').hidden=$('nav').hidden=!f;lista();if(f){campos();const o=ordem(),i=o.indexOf(sel);$('ant').disabled=i<1;$('prox').disabled=i>=o.length-1}}
 function abrir(id){if(recId)dict?.stop();document.activeElement?.blur?.();sel=id;ver=true;tur=ultima=cur(id).turma;L('');for(const m of['gmsg','fmsg','pmsg'])$(m).textContent='';resetDel();tela();if(location.hash!=='#aluno')location.hash='aluno';scrollTo(0,0)}
@@ -159,11 +161,13 @@ for(const f of FIELDS)$(f).addEventListener('input',()=>{let v=$(f).value;if(f==
 const L=t=>$('leitura').textContent=t;
 $('novo').onclick=async()=>{const id=crypto.randomUUID?.()||'a'+Date.now()+Math.random().toString(36).slice(2);try{await db.doc(id).set({nome:'Novo aluno',turma:tur,sexo:'',letivos:199,ausencias:null,faltas:'',aviso:'',fala:'',u1:'',u2:'',u3:'',u4:'',final:''});abrir(id);$('nome').focus();$('nome').select()}catch{L('Não consegui salvar neste navegador.')}};
 $('exportar').onclick=async()=>{flush();await chain;const d=new Date(),z=n=>String(n).padStart(2,'0');salvarArq(`copia_pareceres_${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`,new Blob([JSON.stringify({app:'pareceres-da-turma',versao:2,turmas,alunos:Object.fromEntries(Object.keys(al).map(id=>[id,cur(id)]))},null,1)],{type:'application/json'}));L('Cópia guardada na pasta de downloads. Ela tem dados das crianças: não publique nem compartilhe.')};
+function validar(j){if(j?.app!=='pareceres-da-turma'||!j.alunos||typeof j.alunos!=='object')throw 0;
+ const n={},nt={};for(const[id,a]of Object.entries(j.alunos)){if(!/^[\w-]{1,80}$/.test(id)||!a||typeof a!=='object')throw 0;n[id]=Object.fromEntries(CAMPOS.map(k=>[k,k==='letivos'||k==='ausencias'?(Number.isFinite(a[k])?a[k]:null):typeof a[k]==='string'?a[k]:'']))}
+ if(j.turmas&&typeof j.turmas==='object')for(const[k,v]of Object.entries(j.turmas)){if(!/^[\w-]{1,80}$/.test(k)||typeof v?.nome!=='string'||!v.nome.trim())throw 0;nt[k]={nome:v.nome.slice(0,60),etapa:v.etapa==='fundamental'?'fundamental':'infantil'}}
+ return{alunos:n,turmas:nt}}
 $('importar').onclick=()=>$('arq').click();
 $('arq').onchange=async()=>{const f=$('arq').files[0];$('arq').value='';if(!f)return;
- try{const j=JSON.parse(await f.text());if(j?.app!=='pareceres-da-turma'||!j.alunos||typeof j.alunos!=='object')throw 0;
-  const n={};for(const[id,a]of Object.entries(j.alunos)){if(!/^[\w-]{1,80}$/.test(id)||!a||typeof a!=='object')throw 0;n[id]=Object.fromEntries(CAMPOS.map(k=>[k,k==='letivos'||k==='ausencias'?(Number.isFinite(a[k])?a[k]:null):typeof a[k]==='string'?a[k]:'']))}
-  const nt={};if(j.turmas&&typeof j.turmas==='object')for(const[k,v]of Object.entries(j.turmas)){if(!/^[\w-]{1,80}$/.test(k)||typeof v?.nome!=='string'||!v.nome.trim())throw 0;nt[k]={nome:v.nome.slice(0,60),etapa:v.etapa==='fundamental'?'fundamental':'infantil'}}
+ try{const{alunos:n,turmas:nt}=validar(JSON.parse(await f.text()));
   flush();await chain;const t=ler(),rep=Object.keys(n).filter(id=>t[id]).length;
   if(rep&&!confirm(`${rep} aluno(s) já estão neste navegador e serão trocados pelos da cópia. Continuar?`))return L('Nada foi alterado.');
   gravarT({...lerT(),...nt});gravar({...t,...n});L(`${Object.keys(n).length} aluno(s) carregado(s).`)}catch{L('Não consegui abrir: o arquivo não é uma cópia deste app ou o navegador não deixou salvar.')}};
@@ -202,9 +206,61 @@ function vozNavegador(){const R=window.SpeechRecognition||window.webkitSpeechRec
   rec.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted')return;on=false;mot={'not-allowed':'not_granted','service-not-allowed':'not_granted','audio-capture':'unavailable'}[e.error]||'upstream_error'};
   rec.onend=()=>{if(on)try{return vai()}catch{mot='upstream_error'}on=false;S({state:'idle',reason:mot})};rec.start()};
   S({state:'starting'});try{vai()}catch{on=false;S({state:'idle',reason:'upstream_error'})}}};return d}
+// ---------- repositório privado no GitHub
+// A chave fica só neste navegador. Nada é enviado se o repositório não estiver privado.
+const REPO='thiagoliberdade/pareceres-dados',ARQ='dados.json',API='https://api.github.com/repos/'+REPO,CK='pareceres-chave',CB='pareceres-base-2026';
+const chave=()=>localStorage.getItem(CK),N=t=>$('nuvem').textContent=t,erro=(c,m)=>Object.assign(Error(m||c),{c});
+let tn,rodando=false,denovo=false;
+async function api(p,o={}){let r;try{r=await fetch(API+p,{...o,cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+(o.k||chave()),...(o.body?{'Content-Type':'application/json'}:{})}})}catch{throw erro('rede')}
+ if(r.status===404)return null;if(r.status===401)throw erro('chave');if(r.status===409||r.status===422)throw erro('conflito');if(r.status===403||r.status===429)throw erro('negado');if(!r.ok)throw erro('servidor');return r.json()}
+const b64=s=>{const u=new TextEncoder().encode(s);let b='';for(let i=0;i<u.length;i+=8192)b+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(b)};
+const de64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const CT=['nome','etapa'],arruma=t=>Object.fromEntries(Object.entries(t).map(([id,a])=>[id,Object.fromEntries(CAMPOS.map(k=>[k,k==='letivos'||k==='ausencias'?a[k]??null:k==='turma'?a[k]||'pre2':a[k]??'']))]));
+const igual=(a,b,C)=>C.every(k=>a[k]===b[k]),mesmo=(x,y,C)=>{const a=Object.keys(x),b=Object.keys(y);return a.length===b.length&&a.every(i=>y[i]&&igual(x[i],y[i],C))};
+// junta base (última versão em comum), l (este navegador) e r (GitHub), campo por campo
+function juntar(b,l,r,C,localVence){const o={};for(const id of new Set([...Object.keys(r),...Object.keys(l)])){const B=b?.[id],A=l[id],R=r[id];
+ if(!A){if(!(B&&igual(B,R,C)))o[id]=R}else if(!R){if(!(B&&igual(B,A,C)))o[id]=A}
+ else o[id]=Object.fromEntries(C.map(k=>[k,A[k]===R[k]?A[k]:B?(A[k]!==B[k]?A[k]:R[k]):localVence?A[k]:R[k]]))}return o}
+async function baixarDados(base){
+ const f=await api('/contents/'+ARQ);
+ const abre=x=>{if(!x.content)throw erro('formato');try{const v=validar(JSON.parse(de64(x.content)));return{t:v.turmas,a:arruma(v.alunos)}}catch{throw erro('formato')}};
+ if(f)return{...abre(f),sha:f.sha};
+ if(base)return{...base,novo:true};
+ const l=await api('/contents/'),c=(Array.isArray(l)?l:[]).map(x=>x.name).filter(n=>/^copia_pareceres_[\w-]+\.json$/.test(n)).sort().at(-1);
+ if(!c)return{t:{},a:{},novo:true};const g=await api('/contents/'+c);if(!g)throw erro('servidor');return{...abre(g),novo:true}}
+async function privado(k){const r=await api('',{k});if(!r)throw erro('acesso');if(r.private!==true)throw erro('publico')}
+async function uma(){
+ await privado();
+ const cru=localStorage.getItem(CHAVE),bs=cru&&JSON.parse(localStorage.getItem(CB)||'null'),R=await baixarDados(bs);
+ flush();await chain;
+ const lt=localStorage.getItem(CHAVET),la=arruma(ler()),t=lt?lerT():Object.keys(R.t).length?{}:lerT();let vence=false;
+ if(!bs){const d=Object.keys(la).filter(i=>R.a[i]&&!igual(la[i],R.a[i],CAMPOS)).length;
+  if(d)vence=!confirm(`${d} aluno(s) estão diferentes neste navegador e no GitHub.\n\nOK: usar os dados do GitHub.\nCancelar: usar os dados deste navegador.`)}
+ const M={t:juntar(bs?.t,t,R.t,CT,vence),a:juntar(bs?.a,la,R.a,CAMPOS,vence)};
+ for(const a of Object.values(M.a))if(!M.t[a.turma]&&a.turma==='pre2')M.t.pre2=PADRAO.pre2;
+ if(!chave())return;
+ localStorage.setItem(CB,JSON.stringify({t:R.t,a:R.a}));localStorage.setItem(CHAVET,JSON.stringify(M.t));localStorage.setItem(CHAVE,JSON.stringify(M.a));avisar(M.a);
+ if(R.novo||!mesmo(M.t,R.t,CT)||!mesmo(M.a,R.a,CAMPOS)){N('Enviando ao GitHub...');
+  const foto=JSON.stringify(M),p=await api('/contents/'+ARQ,{method:'PUT',body:JSON.stringify({message:'Atualiza os pareceres',content:b64(JSON.stringify({app:'pareceres-da-turma',versao:2,turmas:M.t,alunos:M.a},null,1)),...(R.sha?{sha:R.sha}:{})})});
+  if(!p)throw erro('negado');if(chave())localStorage.setItem(CB,foto)}}
+const MOT={rede:'Sem internet. O que você mudou está salvo neste navegador e será enviado depois.',chave:'A chave do GitHub venceu ou foi apagada. Crie outra e ligue de novo. Seus dados estão salvos neste navegador.',acesso:'Essa chave não alcança o repositório pareceres-dados. Confira a escolha do repositório ao criar a chave.',publico:'O repositório pareceres-dados está público. Nada foi enviado. Torne-o privado no GitHub.',negado:'O GitHub não deixou salvar. A chave precisa da permissão Contents: Read and write.',formato:'O arquivo no GitHub não abriu direito. Nada foi alterado lá.',conflito:'Outro aparelho está salvando agora. Vou tentar de novo.',servidor:'O GitHub não respondeu direito. Vou tentar de novo.'};
+async function sincronizar(){clearTimeout(tn);if(!chave())return;if(rodando){denovo=true;return}rodando=true;denovo=false;N('Conferindo o GitHub...');
+ try{for(let i=0;;i++)try{await uma();break}catch(e){if(e.c!=='conflito'||i>2)throw e}
+  if(chave())N('Salvo no GitHub às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.')}
+ catch(e){N(MOT[e.c]||'Não consegui salvar no GitHub. Guarde uma cópia dos dados.');if(['conflito','servidor','rede'].includes(e.c))tn=setTimeout(sincronizar,60000);if(e.c==='chave'){localStorage.removeItem(CK);painel()}}
+ finally{rodando=false;if(denovo)agendar()}}
+function agendar(){if(!chave())return;clearTimeout(tn);tn=setTimeout(sincronizar,4000)}
+function painel(){const on=!!chave();$('ligar').hidden=on;$('desligar').hidden=!on;if(on)$('formC').hidden=true;$('onde').textContent=on?'Os dados ficam neste navegador e no seu repositório privado do GitHub.':'Os dados ficam só neste navegador. Guarde uma cópia sempre que terminar de trabalhar, ou ligue ao GitHub.'}
+$('ligar').onclick=()=>{$('formC').hidden=false;$('chave').focus()};$('cancC').onclick=()=>{$('chave').value='';$('formC').hidden=true};
+$('formC').onsubmit=async e=>{e.preventDefault();const k=$('chave').value.trim();if(!/^github_pat_\w+$/.test(k))return N('Essa chave não parece certa. Ela começa com github_pat_.');
+ $('okC').disabled=true;N('Conferindo a chave...');try{await privado(k);localStorage.setItem(CK,k);$('chave').value='';painel();await sincronizar()}catch(x){N(x.c==='chave'?'O GitHub não aceitou essa chave. Copie de novo e tente outra vez.':MOT[x.c]||'Não consegui ligar.')}finally{$('okC').disabled=false}};
+$('desligar').onclick=async()=>{if(!confirm('Desligar o GitHub deste navegador? Os dados continuam no repositório privado.'))return;await sincronizar();const b=JSON.parse(localStorage.getItem(CB)||'null'),limpo=b&&mesmo(b.a,arruma(ler()),CAMPOS)&&mesmo(b.t,lerT(),CT);
+ localStorage.removeItem(CK);localStorage.removeItem(CB);clearTimeout(tn);painel();N('GitHub desligado neste navegador.');
+ if(limpo&&confirm('Apagar também os dados dos alunos deste navegador? Escolha OK se o computador não é só seu. Eles continuam no GitHub.')){pend={};localStorage.removeItem(CHAVE);localStorage.removeItem(CHAVET);avisar({})}};
 // ---------- início
 db=local;voz(vozNavegador());
 avisar=t=>{turmas=lerT();if(Object.values(t).some(a=>!turmas[a.turma])){if(!turmas.pre2)turmas={...turmas,pre2:PADRAO.pre2};for(const a of Object.values(t))if(!turmas[a.turma])a.turma='pre2'}al=t;ready=true;$('estado').textContent='';tela()};
 try{avisar(ler())}catch{$('estado').textContent='Este navegador não deixou abrir os dados. Saia da janela anônima e tente de novo.'}
-addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+addEventListener('visibilitychange',()=>{if(document.hidden)flush();else sincronizar()});
+addEventListener('online',sincronizar);painel();if(ready)sincronizar();
 }</script></body></html>
