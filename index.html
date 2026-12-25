@@ -47,7 +47,7 @@ input[readonly]{border-style:dashed;font-weight:700}
 <header><h1>Pareceres da turma</h1><p id="estado" class="note" role="status">Carregando os alunos...</p><p id="nuvem" class="note" role="status"></p><p id="quem" class="note"></p><div class="row" style="margin-top:12px"><button id="home" class="go" hidden>Início</button><button id="sair" hidden>Sair</button></div></header>
 <main>
 <section id="porta" hidden><h2>Entre com seu nome e sua senha</h2>
-<form id="formS" class="g" style="margin:18px 0"><label>Nome<input id="nomeU" autocomplete="username" maxlength="60" spellcheck="false" required></label><label>Senha<input id="senhaA" type="password" autocomplete="current-password" required></label><label id="lV" hidden>Senha antiga<input id="senhaV" type="password" autocomplete="off"></label><button id="okS" class="go">Entrar</button></form>
+<form id="formS" class="g" style="margin:18px 0"><label>Nome<input id="nomeU" autocomplete="username" maxlength="60" spellcheck="false" required></label><label>Senha<input id="senhaA" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required></label><label id="lV" hidden>Senha antiga<input id="senhaV" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button id="okS" class="go">Entrar</button><button type="button" id="verS" aria-pressed="false">Mostrar a senha</button></form>
 <p id="smsg" class="note warn" role="status"></p><div class="row"><button type="button" id="esqueci" hidden>Não lembro a senha antiga</button></div></section>
 <div id="app" hidden>
 <p id="leitura" class="note" role="status"></p>
@@ -282,11 +282,13 @@ const LOGIN=50,LOG='pareceres-acessos',TODAS=[CHAVE,CHAVET,CK,CB,LOG],S=t=>$('sm
 const chaveNome=s=>clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 async function confere(nome,senha){const e=new TextEncoder(),k=await SUB.importKey('raw',e.encode(chaveNome(nome)+'\n'+senha.normalize('NFC')),'PBKDF2',false,['deriveBits']),b=new Uint8Array(await SUB.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode('pareceres-login-unico'),iterations:ITER},k,256));return((b[0]<<8|b[1])&1023)===LOGIN}
 function antiga(on){$('lV').hidden=!on;$('senhaV').required=on;$('esqueci').hidden=!on}
-function porta(){$('porta').hidden=false;$('app').hidden=true;$('sair').hidden=$('home').hidden=true;$('quem').textContent='';$('estado').textContent='';S('');antiga(false);for(const i of CS)$(i).value='';$('nomeU').focus()}
+function mostrar(on){for(const i of['senhaA','senhaV'])$(i).type=on?'text':'password';$('verS').textContent=on?'Esconder a senha':'Mostrar a senha';$('verS').setAttribute('aria-pressed',on)}
+$('verS').onclick=()=>mostrar($('senhaA').type==='password');
+function porta(){mostrar(false);$('porta').hidden=false;$('app').hidden=true;$('sair').hidden=$('home').hidden=true;$('quem').textContent='';$('estado').textContent='';S('');antiga(false);for(const i of CS)$(i).value='';$('nomeU').focus()}
 function entrou(){$('porta').hidden=true;$('app').hidden=false;$('sair').hidden=$('home').hidden=false;$('quem').textContent='Entrou como '+regs()[cofre.id].nome+'.';for(const i of CS)$(i).value=''}
 function registrar(){let l=[];try{l=JSON.parse(cofre.getItem(LOG)||'[]')}catch{}l=[new Date().toISOString(),...l].slice(0,100);cofre.setItem(LOG,JSON.stringify(l)).catch(()=>{});$('acessos').replaceChildren(...l.map(d=>el('li','',new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))))}
 $('formS').onsubmit=async ev=>{ev.preventDefault();const a=$('senhaA').value,v=$('senhaV').value,nome=clean($('nomeU').value).slice(0,60);
- $('okS').disabled=true;S('Aguarde...');try{
+ mostrar(false);$('okS').disabled=true;S('Aguarde...');try{
   if(!await confere(nome,a)){S('Nome ou senha errados. Tente de novo.');$('senhaA').select();return}
   const r=regs(),ids=Object.keys(r).sort((x,y)=>(chaveNome(r[y].nome)===chaveNome(nome))-(chaveNome(r[x].nome)===chaveNome(nome)));
   if(!ids.length){ // primeira vez neste aparelho
