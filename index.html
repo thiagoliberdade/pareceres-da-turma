@@ -48,7 +48,7 @@ input[readonly]{border-style:dashed;font-weight:700}
 <main>
 <section id="porta" hidden><h2 id="ptit"></h2><p id="ptxt" class="note" style="max-width:60ch"></p>
 <form id="formS" class="g" style="margin:18px 0"><label id="lU">Nome<input id="nomeU" autocomplete="username" maxlength="60" spellcheck="false"></label><label id="lA">Senha<input id="senhaA" type="password" autocomplete="current-password"></label><label id="lN">Nova senha<input id="senhaN" type="password" autocomplete="new-password"></label><label id="lR">Repita a nova senha<input id="senhaR" type="password" autocomplete="new-password"></label><button id="okS" class="go">Entrar</button><button type="button" id="cancS" hidden>Cancelar</button></form>
-<p id="smsg" class="note warn" role="status"></p><div class="row"><button type="button" id="cadastrar" hidden>Cadastrar novo nome</button><button type="button" id="jatenho" hidden>Já tenho cadastro</button><button type="button" id="esqueci" hidden>Esqueci a senha</button></div></section>
+<p id="smsg" class="note warn" role="status"></p><div class="row"><button type="button" id="esqueci" hidden>Esqueci a senha</button></div></section>
 <div id="app" hidden>
 <p id="leitura" class="note" role="status"></p>
 <div id="inicio" hidden>
@@ -276,31 +276,30 @@ $('formC').onsubmit=async e=>{e.preventDefault();const k=$('chave').value.trim()
 $('desligar').onclick=async()=>{if(!confirm('Desligar o GitHub deste navegador? Os dados continuam no repositório privado.'))return;await sincronizar();const b=JSON.parse(cofre.getItem(CB)||'null'),limpo=b&&mesmo(b.a,arruma(ler()),CAMPOS)&&mesmo(b.t,lerT(),CT);
  cofre.removeItem(CK);cofre.removeItem(CB);clearTimeout(tn);painel();N('GitHub desligado neste navegador.');
  if(limpo&&confirm('Apagar também os dados dos alunos deste navegador? Escolha OK se o computador não é só seu. Eles continuam no GitHub.')){pend={};cofre.removeItem(CHAVE);cofre.removeItem(CHAVET);avisar({})}};
-// ---------- nome e senha de entrada; cada nome tem um cofre próprio
+// ---------- nome e senha de entrada: um só login por navegador
 let modo='';const LOG='pareceres-acessos',TODAS=[CHAVE,CHAVET,CK,CB,LOG],S=t=>$('smsg').textContent=t,CS=['nomeU','senhaA','senhaN','senhaR'];
 const chaveNome=s=>clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),acha=n=>Object.entries(regs()).find(([,u])=>u.nome&&chaveNome(u.nome)===chaveNome(n)),semNome=()=>regs()['']&&!regs()[''].nome;
-function porta(m){modo=m;const c=m==='criar',e=m==='entrar',v=e&&semNome(),tem=Object.keys(regs()).length>0;$('porta').hidden=false;$('app').hidden=true;$('sair').hidden=true;$('home').hidden=m!=='mudar';$('quem').textContent='';$('estado').textContent='';S('');
+function porta(m){modo=m;const c=m==='criar',e=m==='entrar',v=e&&semNome();$('porta').hidden=false;$('app').hidden=true;$('sair').hidden=true;$('home').hidden=m!=='mudar';$('quem').textContent='';$('estado').textContent='';S('');
  $('ptit').textContent=c?'Cadastre seu nome e sua senha':e?'Entre com seu nome e sua senha':'Mudar a senha';
- $('ptxt').textContent=v?'Escreva seu nome e a senha que você já criou. A partir de agora, os dois ficam ligados.':e?'':(c?'Cada nome tem seus próprios alunos, separados dos outros. ':'')+'Use pelo menos 8 caracteres. A senha protege os dados guardados neste navegador e não é enviada a ninguém. Não dá para recuperar uma senha esquecida: anote em um lugar seguro.';
- $('lU').hidden=m==='mudar';$('lA').hidden=c;$('lN').hidden=$('lR').hidden=e;$('nomeU').required=m!=='mudar';$('senhaA').required=!c;$('senhaN').required=$('senhaR').required=!e;$('okS').textContent=c?'Cadastrar e entrar':e?'Entrar':'Salvar nova senha';$('esqueci').hidden=!e;$('cancS').hidden=m!=='mudar';$('cadastrar').hidden=!e||!!v;$('jatenho').hidden=!c||!tem;
+ $('ptxt').textContent=v?'Escreva seu nome e a senha que você já criou. A partir de agora, os dois ficam ligados.':e?'':'Use pelo menos 8 caracteres. A senha protege os dados guardados neste navegador e não é enviada a ninguém. Não dá para recuperar uma senha esquecida: anote em um lugar seguro.';
+ $('lU').hidden=m==='mudar';$('lA').hidden=c;$('lN').hidden=$('lR').hidden=e;$('nomeU').required=m!=='mudar';$('senhaA').required=!c;$('senhaN').required=$('senhaR').required=!e;$('okS').textContent=c?'Cadastrar e entrar':e?'Entrar':'Salvar nova senha';$('esqueci').hidden=!e;$('cancS').hidden=m!=='mudar';
  for(const i of CS)$(i).value='';$(m==='mudar'?'senhaA':'nomeU').focus()}
 function entrou(){$('porta').hidden=true;$('app').hidden=false;$('sair').hidden=$('home').hidden=false;$('quem').textContent='Entrou como '+regs()[cofre.id].nome+'.';for(const i of CS)$(i).value=''}
 function registrar(){let l=[];try{l=JSON.parse(cofre.getItem(LOG)||'[]')}catch{}l=[new Date().toISOString(),...l].slice(0,100);cofre.setItem(LOG,JSON.stringify(l)).catch(()=>{});$('acessos').replaceChildren(...l.map(d=>el('li','',new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))))}
 $('formS').onsubmit=async ev=>{ev.preventDefault();const a=$('senhaA').value,n=$('senhaN').value,nome=clean($('nomeU').value).slice(0,60);
- if(modo!=='mudar'&&!nome)return S('Escreva seu nome.');if(modo==='criar'&&acha(nome))return S('Esse nome já está cadastrado neste navegador. Clique em "Já tenho cadastro" para entrar.');
+ if(modo!=='mudar'&&!nome)return S('Escreva seu nome.');if(modo==='criar'&&Object.keys(regs()).length)return location.reload(); // só um login por navegador
  if(modo!=='entrar'){if(n.trim().length<8)return S('A senha precisa ter pelo menos 8 caracteres.');if(n!==$('senhaR').value)return S('As duas senhas não são iguais.')}
  $('okS').disabled=true;S('Aguarde...');try{
-  if(modo==='criar'){const id='u'+p64(acaso(9)).replace(/\W/g,'x'),pre=PRE+id+':',raw=acaso(32),k=await aes(raw),u=await embrulha(n,raw),primeiro=!Object.keys(regs()).length,velhos=primeiro?TODAS.map(i=>[i,localStorage.getItem(i)]).filter(x=>x[1]!=null):[],novos=[];
+  if(modo==='criar'){const id='u'+p64(acaso(9)).replace(/\W/g,'x'),pre=PRE+id+':',raw=acaso(32),k=await aes(raw),u=await embrulha(n,raw),velhos=TODAS.map(i=>[i,localStorage.getItem(i)]).filter(x=>x[1]!=null),novos=[];
    for(const[i,v]of velhos){const c=await cifra(k,new TextEncoder().encode(v));if(new TextDecoder().decode(await decifra(k,c))!==v)throw Error('cifra');novos.push([pre+i,c])}
-   if(acha(nome)||primeiro&&Object.keys(regs()).length)return location.reload();
+   if(Object.keys(regs()).length)return location.reload();
    try{for(const[i,c]of novos)localStorage.setItem(i,c);gravaRegs({...regs(),[id]:{nome,...u}})}catch(x){for(const[i]of novos)localStorage.removeItem(i);throw x}
    for(const[i]of velhos)localStorage.removeItem(i);cofre.dk=k;cofre.id=id}
   else if(modo==='mudar'){const id=cofre.id,raw=await abreMeta(id,a),u=await embrulha(n,raw),r=regs();gravaRegs({...r,[id]:{nome:r[id].nome,...u}});entrou();tela();return L('Senha trocada.')}
   else{const v=semNome(),x=v?['']:acha(nome);if(!x){await daSenha(a,acaso(16),ITER);throw Error('senha')}const id=x[0],raw=await abreMeta(id,a);if(v){const r=regs();gravaRegs({...r,'':{...r[''],nome}})}cofre.dk=await aes(raw);cofre.id=id}
   for(const i of TODAS)await cofre.le(i);entrou();iniciar();registrar()
- }catch(x){S(x.message==='senha'?(semNome()?'Senha errada. Tente de novo.':modo==='mudar'?'A senha atual está errada.':'Nome ou senha errados. Se ainda não tem cadastro neste navegador, clique em "Cadastrar novo nome".'):'Não consegui abrir os dados neste navegador. Nada foi apagado.');if(modo==='criar')return;$('senhaA').select()}finally{$('okS').disabled=false}};
-$('cadastrar').onclick=()=>porta('criar');$('jatenho').onclick=()=>porta('entrar');
-$('esqueci').onclick=()=>{const v=semNome(),x=v?['']:acha($('nomeU').value);if(!x)return S('Escreva primeiro o nome cadastrado cuja senha você esqueceu.');const q=v?'deste navegador':'de '+regs()[x[0]].nome+' neste navegador';
+ }catch(x){S(x.message==='senha'?(semNome()?'Senha errada. Tente de novo.':modo==='mudar'?'A senha atual está errada.':'Nome ou senha errados. Tente de novo.'):'Não consegui abrir os dados neste navegador. Nada foi apagado.');if(modo==='criar')return;$('senhaA').select()}finally{$('okS').disabled=false}};
+$('esqueci').onclick=()=>{const v=semNome(),l=Object.keys(regs()),x=v?['']:l.length===1?l:acha($('nomeU').value);if(!x)return S('Escreva primeiro o nome cadastrado cuja senha você esqueceu.');const q=v?'deste navegador':'de '+regs()[x[0]].nome+' neste navegador';
  if(!confirm(`Sem a senha não dá para abrir os dados ${q}. Posso apagá-los para você começar de novo.\n\nO que está no GitHub ou em uma cópia guardada continua a salvo. O que só existe aqui será perdido.`))return;if(!confirm(`Confirma? Apagar para sempre os dados ${q}.`))return;
  const r=regs(),p=x[0]?PRE+x[0]+':':PRE;for(const i of TODAS)localStorage.removeItem(p+i);delete r[x[0]];if(Object.keys(r).length)gravaRegs(r);else localStorage.removeItem(META);location.reload()};
 $('cancS').onclick=()=>{entrou();tela()};$('mudarS').onclick=()=>porta('mudar');
