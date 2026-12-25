@@ -25,10 +25,11 @@ input,select,textarea{width:100%;min-height:44px;padding:9px 12px;border:2px sol
 textarea{display:block;resize:vertical;line-height:1.6}
 label{font-weight:700;display:block}label input,label select{margin-top:4px;font-weight:400}
 .topo{margin-bottom:12px}#nav{margin-bottom:28px}
-#lista button{width:100%;border:0;border-bottom:2px solid var(--line);border-radius:0;text-align:left;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 72px;gap:4px 18px;align-items:center;padding:14px 4px}
-#lista button:hover{background:var(--field)}
-#lista strong{font:600 20px/1.2 "Baloo 2",sans-serif;overflow-wrap:anywhere}#lista small{font-size:14px;font-weight:400;display:block}
+#lista button,#turmas button{width:100%;border:0;border-bottom:2px solid var(--line);border-radius:0;text-align:left;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 72px;gap:4px 18px;align-items:center;padding:14px 4px}
+#lista button:hover,#turmas button:hover{background:var(--field)}
+#lista strong,#turmas strong{font:600 20px/1.2 "Baloo 2",sans-serif;overflow-wrap:anywhere}#lista small,#turmas small{font-size:14px;font-weight:400;display:block}
 #lista .bar{height:18px;border-radius:9px}#lista .pc{font:800 20px/1 "Baloo 2",sans-serif;color:var(--blue);text-align:right}
+#turmas button{grid-template-columns:minmax(0,1fr) auto}#turmas .pc{font:800 20px/1 "Baloo 2",sans-serif;color:var(--blue)}
 #ficha{display:grid;gap:36px}
 section{display:grid;gap:14px}
 .bar{display:flex;height:clamp(110px,18vw,150px);border-radius:14px;overflow:hidden;background:var(--line)}
@@ -44,13 +45,19 @@ input[readonly]{border-style:dashed;font-weight:700}
 </style></head><body>
 <header><h1>Pareceres da turma</h1><p id="estado" class="note" role="status">Carregando os alunos...</p></header>
 <main>
-<div id="geral">
-<div class="row topo"><button id="novo" class="go">Adicionar aluno</button><button id="todos" disabled>PDF da turma inteira</button><button id="exportar" disabled>Guardar cópia dos dados</button><button id="importar">Abrir cópia dos dados</button></div>
+<p id="leitura" class="note" role="status"></p>
+<div id="inicio" hidden>
+<div class="row topo"><button id="novaT" class="go">Adicionar turma</button><button id="exportar" disabled>Guardar cópia dos dados</button><button id="importar">Abrir cópia dos dados</button></div>
 <p class="note">Os dados ficam só neste navegador. Guarde uma cópia sempre que terminar de trabalhar.</p>
 <input id="arq" type="file" accept=".json,application/json" hidden aria-label="Cópia dos dados">
-<p id="leitura" class="note" role="status"></p>
+<form id="formT" class="g" style="margin:18px 0" hidden><label>Nome da turma<input id="nomeT" autocomplete="off" maxlength="60" required></label><label>Etapa<select id="etapaT"><option value="infantil">Educação infantil</option><option value="fundamental">Ensino fundamental</option></select></label><button class="go">Salvar turma</button><button type="button" id="cancT">Cancelar</button></form>
+<div id="turmas"></div></div>
+<div id="geral" hidden>
+<div class="row topo"><button id="voltarT">Voltar às turmas</button></div>
+<h2 id="tituloT" style="margin-bottom:16px"></h2>
+<div class="row topo"><button id="novo" class="go">Adicionar aluno</button><button id="todos" disabled>PDF da turma inteira</button><button id="editT">Mudar nome ou etapa</button><button id="apagarT">Apagar turma</button></div>
 <div id="lista"></div>
-<div id="vazio" hidden><h2>Nenhum aluno neste navegador</h2><p style="margin-top:10px;max-width:60ch">Abra a cópia dos dados que você guardou ou adicione um aluno.</p></div>
+<div id="vazio" hidden><h2>Nenhum aluno nesta turma</h2><p style="margin-top:10px;max-width:60ch">Adicione um aluno. Para abrir uma cópia dos dados, volte às turmas.</p></div>
 </div>
 <div>
 <div id="nav" class="row" hidden><button id="voltar">Voltar à lista</button><button id="ant">Aluno anterior</button><button id="prox">Próximo aluno</button></div>
@@ -59,7 +66,7 @@ input[readonly]{border-style:dashed;font-weight:700}
 <div class="nums"><div><b id="pf"></b>frequência</div><div><b id="pa"></b>ausência</div></div>
 <div class="bar" aria-hidden="true"><div id="bf"></div><div id="ba"></div></div>
 <p id="avisoFreq" class="note warn" role="status"></p>
-<div class="g"><label>Nome<input id="nome" autocomplete="off"></label><label>Tratamento<select id="sexo"><option value="">Escolha</option><option value="F">Aluna (ela)</option><option value="M">Aluno (ele)</option></select></label><label>Dias letivos<input id="letivos" type="number" min="1" max="366" inputmode="numeric"></label><label>Presenças<input id="presencas" readonly tabindex="-1" aria-label="Presenças, calculadas"></label><label>Ausências<input id="ausencias" type="number" min="0" max="366" inputmode="numeric"></label></div>
+<div class="g"><label>Nome<input id="nome" autocomplete="off"></label><label>Tratamento<select id="sexo"><option value="">Escolha</option><option value="F">Aluna (ela)</option><option value="M">Aluno (ele)</option></select></label><label>Turma<select id="turma"></select></label><label>Dias letivos<input id="letivos" type="number" min="1" max="366" inputmode="numeric"></label><label>Presenças<input id="presencas" readonly tabindex="-1" aria-label="Presenças, calculadas"></label><label>Ausências<input id="ausencias" type="number" min="0" max="366" inputmode="numeric"></label></div>
 <p id="faltas" class="note"></p><p id="aviso" class="note warn"></p>
 </section>
 <section><h3>Conte como foi o ano</h3>
@@ -78,8 +85,8 @@ input[readonly]{border-style:dashed;font-weight:700}
 <script>{
 const $=i=>document.getElementById(i),US=['u1','u2','u3','u4'],UN=['Primeira unidade','Segunda unidade','Terceira unidade','Quarta unidade'];
 $('unidades').innerHTML=US.map((u,i)=>`<section><h3>${UN[i]}</h3><textarea id="${u}" rows="9" aria-label="${UN[i]}"></textarea><p id="l${u}" class="note"></p></section>`).join('');
-const FIELDS=['nome','sexo','letivos','ausencias','fala',...US,'final'];
-let db,dict,al={},sel=null,pend={},chain=Promise.resolve(),timer,recId=null,ready=false;
+const FIELDS=['nome','turma','sexo','letivos','ausencias','fala',...US,'final'];
+let db,dict,al={},sel=null,pend={},chain=Promise.resolve(),timer,recId=null,ready=false,turmas={},tur=null,ultima=null,editando=null;
 const cur=id=>({...(al[id]||{}),...(pend[id]||{})});
 const fmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
 const num=v=>v===''||v==null?null:Number(v);
@@ -93,7 +100,7 @@ function page(d,a){
  const need=h=>{if(y+h>280){d.addPage();y=22}};
  d.setTextColor(23,34,77);d.setFont('helvetica','bold');d.setFontSize(18);d.text('Parecer individual - 2026',20,y);y+=9;
  d.setFontSize(13);for(const l of d.splitTextToSize(clean(a.nome),LARG)){d.text(l,20,y);y+=6}y+=4;
- d.setFontSize(11);
+ d.setFontSize(11);if(turmas[a.turma]){d.setFont('helvetica','normal');d.text('Turma: '+clean(turmas[a.turma].nome),20,y-3);d.setFont('helvetica','bold');y+=5}
  if(p){d.text('Frequência: '+fmt(p.f),20,y);d.text('Ausência: '+fmt(p.a),190,y,{align:'right'});y+=3;d.setFillColor(217,47,47);d.rect(20,y,LARG,5,'F');d.setFillColor(31,79,216);if(p.f>0)d.rect(20,y,LARG*p.f/100,5,'F');y+=15}
  else{d.text('Frequência: não informada',20,y);y+=12}
  const bloco=(h,t)=>{const ls=clean(t)?d.setFont('helvetica','normal').setFontSize(11).splitTextToSize(clean(t),LARG):[];if(!ls.length)return;need(8+Math.min(ls.length,10)*5.6);d.setFont('helvetica','bold');d.setFontSize(12.5);d.text(h,20,y);y+=6.5;d.setFont('helvetica','normal');d.setFontSize(11);for(const l of ls){need(6);d.text(l,20,y);y+=5.6}y+=6};
@@ -109,46 +116,63 @@ async function baixar(list,nome,out){
 const CHAVE='pareceres-turma-2026',CAMPOS=[...FIELDS,'faltas','aviso'];let avisar=()=>{};
 const salvarArq=(n,b)=>{const a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)};
 const ler=()=>JSON.parse(localStorage.getItem(CHAVE)||'{}'),gravar=t=>{localStorage.setItem(CHAVE,JSON.stringify(t));avisar(t)};
+// turmas: a lista fica separada dos alunos; aluno sem turma (cópias antigas) vai para o Pré 2
+const CHAVET='pareceres-turmas-2026',PADRAO={pre1:{nome:'Pré 1',etapa:'infantil'},pre2:{nome:'Pré 2',etapa:'infantil'},ano3:{nome:'3º ano',etapa:'fundamental'}};
+const lerT=()=>{const t=JSON.parse(localStorage.getItem(CHAVET)||'null');return t&&typeof t==='object'?t:structuredClone(PADRAO)},gravarT=t=>{localStorage.setItem(CHAVET,JSON.stringify(t));turmas=t};
 const local={doc:id=>({async set(d){const t=ler();t[id]=d;gravar(t)},async update(d){const t=ler();if(!t[id])throw Error('sem aluno');t[id]={...t[id],...d};gravar(t)},async delete(){const t=ler();delete t[id];gravar(t)}})};
-addEventListener('storage',e=>{if(e.key===CHAVE)avisar(ler())});
+addEventListener('storage',e=>{if(e.key===CHAVE||e.key===CHAVET||e.key===null)avisar(ler())});
 // ---------- salvar
 function edit(id,patch){pend[id]={...pend[id],...patch};clearTimeout(timer);timer=setTimeout(flush,700);if(ready)$('estado').textContent='Salvando...'}
 function flush(){clearTimeout(timer);if(!db)return;const p=pend;for(const id of Object.keys(p)){const data={...p[id]};if(!Object.keys(data).length)continue;
  chain=chain.then(()=>db.doc(id).update(data)).then(()=>{al[id]={...al[id],...data};const q=pend[id];if(q){for(const k in data)if(q[k]===data[k])delete q[k];if(!Object.keys(q).length)delete pend[id]}if(!Object.keys(pend).length)$('estado').textContent='Tudo salvo.'}).catch(()=>{$('estado').textContent='Não consegui salvar neste navegador. Guarde uma cópia dos dados.'})}}
 // ---------- tela
-const ordem=()=>Object.keys(al).sort((a,b)=>String(cur(a).nome).localeCompare(String(cur(b).nome),'pt-BR'));
+const ordem=()=>Object.keys(al).filter(id=>cur(id).turma===tur).sort((a,b)=>String(cur(a).nome).localeCompare(String(cur(b).nome),'pt-BR'));
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 function lista(){const ids=ordem(),L=$('lista'),at=document.activeElement?.dataset?.id;L.replaceChildren(...ids.map(id=>{const a=cur(id),p=pct(a),f=falta(a),b=el('button'),n=el('span'),g=el('span','bar'),x=el('div'),y=el('div');b.dataset.id=id;
  n.append(el('strong','',a.nome||'Sem nome'),el('small',a.aviso?'warn':'',a.aviso?'Há marcações para conferir':f.length?(f.length>4?'Falta o relato e os textos':'Falta: '+f.join(', ')):'Pronto para o PDF'));
- if(p){x.style.width=p.f+'%';y.style.width=p.a+'%'}g.append(x,y);b.append(n,g,el('span','pc',p?fmt(p.f):'--'));b.onclick=()=>abrir(id);return b}));if(at)L.querySelector(`[data-id="${CSS.escape(at)}"]`)?.focus();$('todos').disabled=$('exportar').disabled=!ids.length;$('vazio').hidden=!ready||!!ids.length}
+ if(p){x.style.width=p.f+'%';y.style.width=p.a+'%'}g.append(x,y);b.append(n,g,el('span','pc',p?fmt(p.f):'--'));b.onclick=()=>abrir(id);return b}));if(at)L.querySelector(`[data-id="${CSS.escape(at)}"]`)?.focus();$('todos').disabled=!ids.length;$('apagarT').disabled=!!ids.length;$('apagarT').title=ids.length?'Só dá para apagar uma turma sem alunos':'';$('tituloT').textContent=turmas[tur]?.nome||'';$('vazio').hidden=!ready||!!ids.length}
+function inicio(){const ks=Object.keys(turmas).sort((a,b)=>(turmas[a].etapa===turmas[b].etapa?0:turmas[a].etapa==='infantil'?-1:1)||turmas[a].nome.localeCompare(turmas[b].nome,'pt-BR',{numeric:true}));
+ $('turmas').replaceChildren(...ks.map(k=>{const l=Object.keys(al).filter(i=>cur(i).turma===k),ok=l.filter(i=>!falta(cur(i)).length).length,b=el('button'),n=el('span');n.append(el('strong','',turmas[k].nome),el('small','',(turmas[k].etapa==='infantil'?'Educação infantil':'Ensino fundamental')+(l.length?`. ${ok} de ${l.length} completos`:'')));b.append(n,el('span','pc',l.length===1?'1 aluno':l.length+' alunos'));b.onclick=()=>entrar(k);return b}));$('exportar').disabled=!Object.keys(al).length;
+ const ch=JSON.stringify(ks.map(k=>[k,turmas[k].nome]));if($('turma').dataset.ch!==ch){$('turma').dataset.ch=ch;$('turma').replaceChildren(...ks.map(k=>{const o=el('option','',turmas[k].nome);o.value=k;return o}))}}
+function entrar(k){tur=ultima=k;L('');tela();if(location.hash!=='#turma')location.hash='turma';scrollTo(0,0)}
 function numeros(){const a=cur(sel),p=pct(a),l=num(a.letivos),x=num(a.ausencias);$('titulo').textContent=a.nome||'Sem nome';$('faltas').textContent=a.faltas?'Faltas lidas na ficha: '+a.faltas:'';$('aviso').textContent=a.aviso?'Confira na ficha: '+a.aviso:'';$('presencas').value=p?l-x:'';$('pf').textContent=p?fmt(p.f):'--';$('pa').textContent=p?fmt(p.a):'--';$('bf').style.width=(p?p.f:0)+'%';$('ba').style.width=(p?p.a:0)+'%';$('avisoFreq').textContent=p?'':l!=null&&x!=null?'Confira: as ausências não podem passar dos dias letivos.':'Faltam os dias letivos e as ausências.';
  for(const u of[...US,'final']){const n=linhas(a[u]);$('l'+u).textContent=n?`${n} linhas no PDF`+(u!=='final'&&(n<8||n>10)?' (o combinado é de 8 a 10)':''):'';$('l'+u).className='note'+(n&&u!=='final'&&(n<8||n>10)?' warn':'')}}
-function campos(){const a=cur(sel);for(const f of FIELDS){const e=$(f),v=a[f]==null?'':String(a[f]);if(document.activeElement!==e&&e.value!==v)e.value=v}numeros()}
+function campos(){const a=cur(sel);for(const f of FIELDS){const e=$(f),v=a[f]==null?'':String(a[f]);if((f==='turma'||document.activeElement!==e)&&e.value!==v)e.value=v}numeros()}
 let ver=false; // false = lista geral, true = página do aluno
-function tela(){if(ver&&ready&&!al[sel])ver=false;const f=ver&&!!al[sel];$('geral').hidden=f;$('ficha').hidden=$('nav').hidden=!f;lista();if(f){campos();const o=ordem(),i=o.indexOf(sel);$('ant').disabled=i<1;$('prox').disabled=i>=o.length-1}}
-function abrir(id){if(recId)dict?.stop();document.activeElement?.blur?.();sel=id;ver=true;for(const m of['gmsg','fmsg','pmsg'])$(m).textContent='';resetDel();tela();if(location.hash!=='#aluno')location.hash='aluno';scrollTo(0,0)}
+function tela(){if(ver&&ready&&!al[sel])ver=false;if(tur&&!turmas[tur])tur=null;const f=ver&&!!al[sel];inicio();$('inicio').hidden=f||!!tur;$('geral').hidden=f||!tur;$('ficha').hidden=$('nav').hidden=!f;lista();if(f){campos();const o=ordem(),i=o.indexOf(sel);$('ant').disabled=i<1;$('prox').disabled=i>=o.length-1}}
+function abrir(id){if(recId)dict?.stop();document.activeElement?.blur?.();sel=id;ver=true;tur=ultima=cur(id).turma;L('');for(const m of['gmsg','fmsg','pmsg'])$(m).textContent='';resetDel();tela();if(location.hash!=='#aluno')location.hash='aluno';scrollTo(0,0)}
 function sair(){if(recId)dict?.stop();flush();const id=sel;ver=false;tela();const b=$('lista').querySelector(`[data-id="${CSS.escape(id||'')}"]`);b?.scrollIntoView({block:'center'});b?.focus({preventScroll:true})}
-$('voltar').onclick=()=>{sair();if(location.hash==='#aluno')location.hash='lista'};
+$('voltar').onclick=()=>{sair();if(location.hash==='#aluno')location.hash='turma'};
 for(const[b,k]of[['ant',-1],['prox',1]])$(b).onclick=()=>{const o=ordem(),n=o[o.indexOf(sel)+k];if(n)abrir(n)};
-addEventListener('hashchange',()=>{if(location.hash==='#aluno'){if(!ver&&al[sel])abrir(sel)}else if(ver)sair()});
-for(const f of FIELDS)$(f).addEventListener('input',()=>{let v=$(f).value;if(f==='letivos'||f==='ausencias')v=v===''?null:Number(v);edit(sel,{[f]:v});numeros();});
+addEventListener('hashchange',()=>{if(location.hash==='#aluno'){if(!ver&&al[sel])abrir(sel)}else{if(ver)sair();if(location.hash==='#turma'){if(!tur&&turmas[ultima])entrar(ultima)}else if(tur){tur=null;L('');tela()}}});
+$('voltarT').onclick=()=>{tur=null;L('');tela();location.hash='turmas';scrollTo(0,0)};
+$('turma').addEventListener('input',()=>{const k=$('turma').value;edit(sel,{turma:k});tur=ultima=k;flush();tela()});
+function formT(k){editando=k;$('nomeT').value=k?turmas[k].nome:'';$('etapaT').value=k?turmas[k].etapa:'infantil';$('formT').hidden=false;$('nomeT').focus()}
+$('novaT').onclick=()=>formT(null);$('cancT').onclick=()=>$('formT').hidden=true;
+$('editT').onclick=()=>{const k=tur;$('voltarT').click();formT(k)};
+$('formT').onsubmit=e=>{e.preventDefault();const nome=clean($('nomeT').value),t=lerT();if(!nome)return L('Escreva o nome da turma.');
+ if(Object.keys(t).some(k=>k!==editando&&t[k].nome.toLocaleLowerCase('pt-BR')===nome.toLocaleLowerCase('pt-BR')))return L('Já existe uma turma com esse nome.');
+ t[editando||'t'+Date.now().toString(36)]={nome,etapa:$('etapaT').value};try{gravarT(t);$('formT').hidden=true;tela();L(editando?'Turma atualizada.':'Turma adicionada.')}catch{L('Não consegui salvar neste navegador.')}};
+$('apagarT').onclick=()=>{const k=tur;if(Object.keys(al).some(i=>cur(i).turma===k)||!confirm(`Apagar a turma ${turmas[k].nome}?`))return;const t=lerT();delete t[k];try{gravarT(t);$('voltarT').click();L('Turma apagada.')}catch{L('Não consegui salvar neste navegador.')}};
+for(const f of FIELDS)$(f).addEventListener('input',()=>{let v=$(f).value;if(f==='turma')return;if(f==='letivos'||f==='ausencias')v=v===''?null:Number(v);edit(sel,{[f]:v});numeros();});
 // ---------- adicionar, guardar e abrir cópia
 const L=t=>$('leitura').textContent=t;
-$('novo').onclick=async()=>{const id=crypto.randomUUID?.()||'a'+Date.now()+Math.random().toString(36).slice(2);try{await db.doc(id).set({nome:'Novo aluno',sexo:'',letivos:199,ausencias:null,faltas:'',aviso:'',fala:'',u1:'',u2:'',u3:'',u4:'',final:''});abrir(id);$('nome').focus();$('nome').select()}catch{L('Não consegui salvar neste navegador.')}};
-$('exportar').onclick=async()=>{flush();await chain;const d=new Date(),z=n=>String(n).padStart(2,'0');salvarArq(`copia_pareceres_${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`,new Blob([JSON.stringify({app:'pareceres-da-turma',versao:1,alunos:Object.fromEntries(ordem().map(id=>[id,cur(id)]))},null,1)],{type:'application/json'}));L('Cópia guardada na pasta de downloads. Ela tem dados das crianças: não publique nem compartilhe.')};
+$('novo').onclick=async()=>{const id=crypto.randomUUID?.()||'a'+Date.now()+Math.random().toString(36).slice(2);try{await db.doc(id).set({nome:'Novo aluno',turma:tur,sexo:'',letivos:199,ausencias:null,faltas:'',aviso:'',fala:'',u1:'',u2:'',u3:'',u4:'',final:''});abrir(id);$('nome').focus();$('nome').select()}catch{L('Não consegui salvar neste navegador.')}};
+$('exportar').onclick=async()=>{flush();await chain;const d=new Date(),z=n=>String(n).padStart(2,'0');salvarArq(`copia_pareceres_${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`,new Blob([JSON.stringify({app:'pareceres-da-turma',versao:2,turmas,alunos:Object.fromEntries(Object.keys(al).map(id=>[id,cur(id)]))},null,1)],{type:'application/json'}));L('Cópia guardada na pasta de downloads. Ela tem dados das crianças: não publique nem compartilhe.')};
 $('importar').onclick=()=>$('arq').click();
 $('arq').onchange=async()=>{const f=$('arq').files[0];$('arq').value='';if(!f)return;
  try{const j=JSON.parse(await f.text());if(j?.app!=='pareceres-da-turma'||!j.alunos||typeof j.alunos!=='object')throw 0;
   const n={};for(const[id,a]of Object.entries(j.alunos)){if(!/^[\w-]{1,80}$/.test(id)||!a||typeof a!=='object')throw 0;n[id]=Object.fromEntries(CAMPOS.map(k=>[k,k==='letivos'||k==='ausencias'?(Number.isFinite(a[k])?a[k]:null):typeof a[k]==='string'?a[k]:'']))}
+  const nt={};if(j.turmas&&typeof j.turmas==='object')for(const[k,v]of Object.entries(j.turmas)){if(!/^[\w-]{1,80}$/.test(k)||typeof v?.nome!=='string'||!v.nome.trim())throw 0;nt[k]={nome:v.nome.slice(0,60),etapa:v.etapa==='fundamental'?'fundamental':'infantil'}}
   flush();await chain;const t=ler(),rep=Object.keys(n).filter(id=>t[id]).length;
   if(rep&&!confirm(`${rep} aluno(s) já estão neste navegador e serão trocados pelos da cópia. Continuar?`))return L('Nada foi alterado.');
-  gravar({...t,...n});L(`${Object.keys(n).length} aluno(s) carregado(s).`)}catch{L('Não consegui abrir: o arquivo não é uma cópia deste app ou o navegador não deixou salvar.')}};
+  gravarT({...lerT(),...nt});gravar({...t,...n});L(`${Object.keys(n).length} aluno(s) carregado(s).`)}catch{L('Não consegui abrir: o arquivo não é uma cópia deste app ou o navegador não deixou salvar.')}};
 let del=0;function resetDel(){del=0;$('apagar').textContent='Apagar aluno'}
-$('apagar').onclick=async()=>{if(!del){del=1;$('apagar').textContent='Confirmar: apagar para sempre';setTimeout(resetDel,6000);return}const id=sel;resetDel();delete pend[id];try{await chain;await db.doc(id).delete();delete al[id];sel=null;ver=false;tela();if(location.hash==='#aluno')location.hash='lista'}catch{$('pmsg').textContent='Não consegui apagar.'}};
+$('apagar').onclick=async()=>{if(!del){del=1;$('apagar').textContent='Confirmar: apagar para sempre';setTimeout(resetDel,6000);return}const id=sel;resetDel();delete pend[id];try{await chain;await db.doc(id).delete();delete al[id];sel=null;ver=false;tela();if(location.hash==='#aluno')location.hash='turma'}catch{$('pmsg').textContent='Não consegui apagar.'}};
 $('pdf').onclick=()=>{const a=cur(sel),f=falta(a),m=t=>$('pmsg').textContent=t+(f.length?' Ainda falta: '+f.join(', ')+'.':'');baixar([a],'Parecer 2026 - '+(a.nome||'aluno'),m)};
-$('todos').onclick=()=>{const l=ordem().map(cur),n=l.filter(a=>falta(a).length).length;baixar(l,'Pareceres 2026 - turma',t=>$('estado').textContent=t+(n?` ${n} aluno(s) com dados incompletos.`:''))};
+$('todos').onclick=()=>{const l=ordem().map(cur),n=l.filter(a=>falta(a).length).length;baixar(l,'Pareceres 2026 - '+turmas[tur].nome,t=>$('estado').textContent=t+(n?` ${n} aluno(s) com dados incompletos.`:''))};
 // ---------- textos
-const REG=`Você ajuda uma professora de educação infantil (crianças de 5 anos, Brasil) a redigir pareceres descritivos em português do Brasil.
+const reg=a=>`Você ajuda uma professora de ${turmas[a.turma]?.etapa==='fundamental'?'ensino fundamental':'educação infantil'} (turma: ${turmas[a.turma]?.nome||'não informada'}, Brasil) a redigir pareceres descritivos em português do Brasil.
 Regras:
 - Use SOMENTE fatos presentes no relato. Não invente atividades, avanços, falas, dificuldades nem exemplos. Se faltar informação, não preencha com generalidades.
 - Terceira pessoa, tom acolhedor, claro e profissional, que a família entenda. Descreva dificuldades com respeito, como processo em desenvolvimento.
@@ -160,9 +184,9 @@ const trat=a=>`Criança: ${String(a.nome||'').trim().split(/\s+/)[0]||'a crianç
 async function copiar(t){try{await navigator.clipboard.writeText(t);return true}catch{const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();const ok=document.execCommand('copy');x.remove();return ok}}
 const pronto=ok=>ok?'Pedido copiado. Cole no Claude (claude.ai) e traga a resposta para os campos abaixo.':'Não consegui copiar. Tente de novo.';
 $('gerar').onclick=async()=>{const a=cur(sel);if(clean(a.fala).length<40)return $('gmsg').textContent='Conte um pouco mais sobre a criança antes.';
- $('gmsg').textContent=pronto(await copiar(`${REG}\n\n${trat(a)}\n\n<relato>\n${a.fala}\n</relato>\n\nEscreva um parágrafo para cada uma das quatro unidades do ano, cada um com 720 a 860 caracteres com espaços (8 a 10 linhas). Coloque cada fato na unidade a que a professora o atribuiu. Se o relato trouxer pouco para uma unidade, escreva menos em vez de inventar e diga o que falta contar. Separe os parágrafos por "Primeira unidade", "Segunda unidade", "Terceira unidade" e "Quarta unidade".`))};
+ $('gmsg').textContent=pronto(await copiar(`${reg(a)}\n\n${trat(a)}\n\n<relato>\n${a.fala}\n</relato>\n\nEscreva um parágrafo para cada uma das quatro unidades do ano, cada um com 720 a 860 caracteres com espaços (8 a 10 linhas). Coloque cada fato na unidade a que a professora o atribuiu. Se o relato trouxer pouco para uma unidade, escreva menos em vez de inventar e diga o que falta contar. Separe os parágrafos por "Primeira unidade", "Segunda unidade", "Terceira unidade" e "Quarta unidade".`))};
 $('gerarF').onclick=async()=>{const a=cur(sel),p=pct(a);if(US.some(u=>!clean(a[u])))return $('fmsg').textContent='Preencha as quatro unidades antes do parecer final.';
- $('fmsg').textContent=pronto(await copiar(`${REG}\n\n${trat(a)}\n${p?`Frequência no ano: ${fmt(p.f)}. Ausência: ${fmt(p.a)}. Pode citar a frequência uma vez, sem julgar a família.`:'Frequência não informada: não a mencione.'}\n\n<relato>\n${a.fala||''}\n</relato>\n<unidades>\n${US.map((u,i)=>UN[i]+': '+a[u]).join('\n')}\n</unidades>\n\nEscreva o parecer final do ano em um único parágrafo de 900 a 1100 caracteres: uma síntese do percurso da criança, sem repetir frases das unidades. Se houver diferença, vale o texto das unidades. Responda só com o parágrafo.`))};
+ $('fmsg').textContent=pronto(await copiar(`${reg(a)}\n\n${trat(a)}\n${p?`Frequência no ano: ${fmt(p.f)}. Ausência: ${fmt(p.a)}. Pode citar a frequência uma vez, sem julgar a família.`:'Frequência não informada: não a mencione.'}\n\n<relato>\n${a.fala||''}\n</relato>\n<unidades>\n${US.map((u,i)=>UN[i]+': '+a[u]).join('\n')}\n</unidades>\n\nEscreva o parecer final do ano em um único parágrafo de 900 a 1100 caracteres: uma síntese do percurso da criança, sem repetir frases das unidades. Se houver diferença, vale o texto das unidades. Responda só com o parágrafo.`))};
 // ---------- voz
 const semMic='O microfone não funciona nesta janela. Abra o app no Chrome, ou use o ditado do teclado no campo abaixo.';
 function voz(d){dict=d;if(!d){$('micmsg').textContent=semMic;return}$('mic').hidden=false;
@@ -180,7 +204,7 @@ function vozNavegador(){const R=window.SpeechRecognition||window.webkitSpeechRec
   S({state:'starting'});try{vai()}catch{on=false;S({state:'idle',reason:'upstream_error'})}}};return d}
 // ---------- início
 db=local;voz(vozNavegador());
-avisar=t=>{al=t;ready=true;$('estado').textContent=Object.keys(t).length?'':'Nenhum aluno ainda.';tela()};
+avisar=t=>{turmas=lerT();if(Object.values(t).some(a=>!turmas[a.turma])){if(!turmas.pre2)turmas={...turmas,pre2:PADRAO.pre2};for(const a of Object.values(t))if(!turmas[a.turma])a.turma='pre2'}al=t;ready=true;$('estado').textContent='';tela()};
 try{avisar(ler())}catch{$('estado').textContent='Este navegador não deixou abrir os dados. Saia da janela anônima e tente de novo.'}
 addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 }</script></body></html>
