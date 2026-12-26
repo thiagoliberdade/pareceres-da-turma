@@ -3,7 +3,7 @@
 <title>Pareceres da turma</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; connect-src https://api.github.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; connect-src https://api.github.com https://api.anthropic.com; form-action 'none'; base-uri 'none'">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#13204a);--ink:light-dark(#17224d,#f4f5ff);--sun:light-dark(#ffcf33,#0c1636);--sunink:light-dark(#17224d,#ffd95c);--blue:light-dark(#1f4fd8,#7fa2ff);--onblue:light-dark(#fff,#0c1636);--red:light-dark(#d92f2f,#ff8d80);--line:light-dark(#c9cde0,#3d4c80);--field:light-dark(#fff,#1b2b5e);--soft:light-dark(#535c80,#b9c1e2)}
@@ -95,7 +95,11 @@ input[readonly]{border-style:dashed;font-weight:700}
 <div class="row"><button id="mic" class="go" hidden>Gravar minha fala</button><span id="micmsg" class="note" role="status"></span></div>
 <p id="parcial" aria-live="polite"></p>
 <textarea id="fala" rows="8" aria-label="Relato da professora" placeholder="O que você falar aparece aqui. Também pode digitar ou corrigir."></textarea>
-<div class="row"><button id="gerar" class="go">Copiar pedido das quatro unidades</button><span id="gmsg" class="note" role="status"></span></div>
+<div class="row"><button id="repl" class="go">Replicar para as 4 unidades</button><button id="desfaz" hidden>Desfazer</button><button id="gerar">Copiar pedido das quatro unidades</button></div>
+<p id="gmsg" class="note" role="status"></p><p id="conf" class="note warn"></p>
+<form id="formK" class="g" hidden><label>Chave do Claude<input id="chaveK" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..." required></label><button class="go">Guardar chave</button><button type="button" id="cancK">Cancelar</button>
+<p class="note" style="grid-column:1/-1">A chave é criada em platform.claude.com, é paga por uso e fica só neste navegador. Não guarde a chave em computador compartilhado. Ao replicar, o relato e o primeiro nome da criança são enviados ao Claude.</p></form>
+<div class="row"><button id="tiraK" hidden>Remover a chave do Claude</button></div>
 </section>
 <div id="unidades" style="display:grid;gap:28px"></div>
 <section><h3>Parecer final do ano</h3><div class="row"><button id="gerarF" class="go">Copiar pedido do parecer final</button><span id="fmsg" class="note" role="status"></span></div>
@@ -209,9 +213,9 @@ function dados(){abas();if(!maisOn||!sel)return;const a=cur(sel),f=faltasOk(a),d
 function dturma(){const l=ordem().map(cur),on=turmaOn&&!!l.length;$('dturma').hidden=!on;$('maisT').setAttribute('aria-expanded',on);$('maisT').textContent=on?'Fechar dados da turma':'+dados da turma';if(!on)return;const c=l.map(faltasOk).filter(Boolean),t=diasTop(l);colunas($('cTurma'),porMes(c.flat()));$('nTurma').textContent=notaT(l,c);
  $('dias').replaceChildren(...(t.length?t.map(([k,n])=>{const r=el('div','hb'),s=el('span'),b=el('i');b.style.width=n/t[0][1]*70+'%';s.append(b,el('b','',quantos(n,'aluno','alunos')));r.append(el('b','',k),s);return r}):[el('p','note','Nenhum dia com dois ou mais ausentes nas datas preenchidas.')]))}
 function campos(){const a=cur(sel);for(const f of FIELDS){const e=$(f),v=a[f]==null?'':String(a[f]);if((document.activeElement!==e||(f!=='letivos'&&f!=='ausencias'))&&e.value!==v)e.value=v}numeros()}
-let ver=false; // false = lista geral, true = página do aluno
+const antes={},conf={};let ver=false; // false = lista geral, true = página do aluno
 function tela(){if(ver&&ready&&!al[sel])ver=false;if(tur&&!turmas[tur])tur=null;const f=ver&&!!al[sel];inicio();$('inicio').hidden=f||!!tur;$('geral').hidden=f||!tur;$('ficha').hidden=$('nav').hidden=!f;lista();if(f){campos();const o=ordem(),i=o.indexOf(sel);$('ant').disabled=i<1;$('prox').disabled=i>=o.length-1}}
-function abrir(id){if(recId)dict?.stop();document.activeElement?.blur?.();sel=id;ver=true;tur=ultima=cur(id).turma;L('');for(const m of['gmsg','fmsg','pmsg'])$(m).textContent='';resetDel();tela();if(location.hash!=='#aluno')location.hash='aluno';scrollTo(0,0)}
+function abrir(id){if(recId)dict?.stop();document.activeElement?.blur?.();sel=id;ver=true;tur=ultima=cur(id).turma;L('');$('formK').hidden=true;$('desfaz').hidden=!antes[id];$('conf').textContent=conf[id]||'';for(const m of['gmsg','fmsg','pmsg'])$(m).textContent='';resetDel();tela();if(location.hash!=='#aluno')location.hash='aluno';scrollTo(0,0)}
 function sair(){if(recId)dict?.stop();flush();const id=sel;ver=false;tela();const b=$('lista').querySelector(`[data-id="${CSS.escape(id||'')}"]`);b?.scrollIntoView({block:'center'});b?.focus({preventScroll:true})}
 $('voltar').onclick=()=>{sair();if(location.hash==='#aluno')location.hash='turma'};
 for(const[b,k]of[['ant',-1],['prox',1]])$(b).onclick=()=>{const o=ordem(),n=o[o.indexOf(sel)+k];if(n)abrir(n)};
@@ -266,6 +270,35 @@ $('gerar').onclick=async()=>{const a=cur(sel);if(clean(a.fala).length<40)return 
  $('gmsg').textContent=pronto(await copiar(`${reg(a)}\n\n${trat(a)}\n\n<relato>\n${a.fala}\n</relato>\n\nEscreva um parágrafo para cada uma das quatro unidades do ano, cada um com 720 a 860 caracteres com espaços (8 a 10 linhas). Coloque cada fato na unidade a que a professora o atribuiu. Se o relato trouxer pouco para uma unidade, escreva menos em vez de inventar e diga o que falta contar. Separe os parágrafos por "Primeira unidade", "Segunda unidade", "Terceira unidade" e "Quarta unidade".`))};
 $('gerarF').onclick=async()=>{const a=cur(sel),p=pct(a);if(US.some(u=>!clean(a[u])))return $('fmsg').textContent='Preencha as quatro unidades antes do parecer final.';
  $('fmsg').textContent=pronto(await copiar(`${reg(a)}\n\n${trat(a)}\n${p?`Frequência no ano: ${fmt(p.f)}. Ausência: ${fmt(p.a)}. Pode citar a frequência uma vez, sem julgar a família.`:'Frequência não informada: não a mencione.'}\n\n<relato>\n${a.fala||''}\n</relato>\n<unidades>\n${US.map((u,i)=>UN[i]+': '+a[u]).join('\n')}\n</unidades>\n\nEscreva o parecer final do ano em um único parágrafo de 900 a 1100 caracteres: uma síntese do percurso da criança, sem repetir frases das unidades. Se houver diferença, vale o texto das unidades. Responda só com o parágrafo.`))};
+// ---------- Claude: transforma o relato nos textos das quatro unidades
+// A chave é da professora e fica só neste navegador; não entra na cópia dos dados nem no GitHub.
+const KK='pareceres-claude',chK=()=>localStorage.getItem(KK),botK=()=>$('tiraK').hidden=!chK();botK();
+const ESQ={type:'object',properties:{...Object.fromEntries(US.map((u,i)=>[u,{type:'string',description:UN[i]}])),conferir:{type:'array',items:{type:'string'},description:'Pontos curtos que a professora precisa confirmar ou completar'}},required:[...US,'conferir'],additionalProperties:false};
+const pedido=a=>`${trat(a)}\n\n<relato>\n${a.fala}\n</relato>\n\nEscreva o texto formal de cada uma das quatro unidades do ano, um parágrafo por unidade, cada um com 720 a 860 caracteres com espaços.
+- Se o relato disser a que unidade um fato pertence, mantenha-o nessa unidade.
+- Se o relato falar só de uma unidade, ou não separar as unidades, replique-o para as quatro: retome os mesmos aspectos com redação diferente em cada uma. Não afirme avanço, conquista ou dificuldade que o relato não conte; nas unidades sem relato próprio, escreva sobre a continuidade do acompanhamento desses aspectos.
+${infantil(a)?'- Organize os fatos pelos campos de experiências da BNCC da educação infantil que tenham relação com o relato, citando o campo de modo natural. Não cite códigos de habilidades.':'- Use a linguagem das áreas do conhecimento da BNCC do ensino fundamental que tenham relação com o relato. Não cite códigos de habilidades.'}
+- Se faltar informação, escreva um parágrafo menor em vez de inventar.
+- Antes de responder, revise ortografia, concordância e repetições, e confira se cada afirmação tem apoio no relato.
+- Em "conferir", liste em frases curtas as unidades que ficaram sem relato próprio e o que a professora precisa confirmar. Deixe a lista vazia se não houver nada.`;
+async function claude(a){const c=new AbortController(),tm=setTimeout(()=>c.abort(),240000);let r,j;
+ try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:c.signal,cache:'no-store',headers:{'content-type':'application/json','x-api-key':chK(),'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-opus-5-6',max_tokens:16000,fallbacks:'default',system:reg(a),messages:[{role:'user',content:pedido(a)}],output_config:{effort:'medium',format:{type:'json_schema',schema:ESQ}}})});j=await r.json().catch(()=>null)}
+ catch{throw Error(c.signal.aborted?'O Claude demorou demais. Tente de novo.':'Não consegui falar com o Claude. Confira a internet e tente de novo.')}finally{clearTimeout(tm)}
+ if(!r.ok){const m=j?.error?.message||'';throw Error(/credit balance/i.test(m)?'A conta do Claude está sem créditos. Coloque créditos em platform.claude.com.':/^CORS/.test(m)?'Esta conta do Claude não permite uso direto pelo site.':/workspace/i.test(m)?'Esta chave não está ligada a um espaço de trabalho. Crie outra chave escolhendo um workspace.':r.status===401?'A chave do Claude não foi aceita. Remova a chave e cole outra.':r.status===403?'Esta chave não tem permissão para gerar textos.':r.status===429?'Muitos pedidos em pouco tempo, ou o limite de gasto da conta foi atingido. Tente daqui a pouco.':r.status>=500?'O Claude está ocupado agora. Tente daqui a pouco.':'O Claude não aceitou o pedido (erro '+r.status+').')}
+ if(j?.stop_reason!=='end_turn')throw Error(j?.stop_reason==='refusal'?'O Claude não quis escrever a partir deste relato. Revise o texto e tente de novo.':'A resposta veio incompleta. Tente de novo.');
+ try{const o=JSON.parse(j.content.filter(b=>b.type==='text').at(-1).text);if(US.some(u=>typeof o[u]!=='string'||!o[u].trim())||!Array.isArray(o.conferir))throw 0;return o}catch{throw Error('A resposta veio fora do formato. Tente de novo.')}}
+$('repl').onclick=async()=>{const id=sel,a=cur(id),G=t=>{if(sel===id)$('gmsg').textContent=t};
+ if(dict?.active())return G('Pare a gravação antes de replicar.');if(clean(a.fala).length<40)return G('Conte um pouco mais sobre a criança antes.');
+ if(!chK()){$('formK').hidden=false;$('chaveK').focus();return G('Para gerar os textos aqui no site, cole a sua chave do Claude.')}
+ if(US.some(u=>clean(a[u]))&&!confirm('As unidades deste aluno já têm texto. Trocar pelos textos novos?'))return G('Nada foi alterado.');
+ $('repl').disabled=true;$('repl').textContent='Escrevendo...';G('O Claude está escrevendo os quatro textos. Pode levar um ou dois minutos. Não feche a página.');
+ try{const o=await claude(a);if(!al[id])return;const v=cur(id);antes[id]=Object.fromEntries(US.map(u=>[u,v[u]||'']));conf[id]=o.conferir.length?'Confira: '+o.conferir.map(x=>String(x).trim().replace(/[.;]$/,'')).join('; ')+'.':'';edit(id,Object.fromEntries(US.map(u=>[u,o[u].trim()])));flush();
+  if(sel===id){campos();$('desfaz').hidden=false;$('conf').textContent=conf[id]}G('Textos prontos nas quatro unidades. Leia e corrija antes de gerar o PDF.')}
+ catch(e){G(e.message)}finally{$('repl').disabled=false;$('repl').textContent='Replicar para as 4 unidades'}};
+$('desfaz').onclick=()=>{const v=antes[sel];if(!v)return;edit(sel,v);flush();delete antes[sel];delete conf[sel];$('desfaz').hidden=true;$('conf').textContent='';campos();$('gmsg').textContent='Os textos anteriores voltaram.'};
+$('formK').onsubmit=e=>{e.preventDefault();const k=$('chaveK').value.trim();if(!/^sk-ant-(?!admin)[\w-]{20,}$/.test(k))return $('gmsg').textContent='Essa chave não parece ser do Claude. Ela começa com sk-ant- e não pode ser de administrador.';try{localStorage.setItem(KK,k)}catch{return $('gmsg').textContent='Não consegui guardar a chave neste navegador.'}$('chaveK').value='';$('formK').hidden=true;botK();$('gmsg').textContent='Chave guardada. Clique em "Replicar para as 4 unidades".'};
+$('cancK').onclick=()=>{$('chaveK').value='';$('formK').hidden=true;$('gmsg').textContent=''};
+$('tiraK').onclick=()=>{localStorage.removeItem(KK);botK();$('gmsg').textContent='Chave removida deste navegador.'};
 // ---------- voz
 const semMic='O microfone não funciona nesta janela. Abra o app no Chrome, ou use o ditado do teclado no campo abaixo.';
 function voz(d){dict=d;if(!d){$('micmsg').textContent=semMic;return}$('mic').hidden=false;
