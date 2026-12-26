@@ -181,6 +181,12 @@ $('arq').onchange=async()=>{const f=$('arq').files[0];$('arq').value='';if(!f)re
   flush();await chain;const t=ler(),rep=Object.keys(n).filter(id=>t[id]).length;
   if(rep&&!confirm(`${rep} aluno(s) já estão neste navegador e serão trocados pelos da cópia. Continuar?`))return L('Nada foi alterado.');
   const p1=gravarT({...lerT(),...nt}),p2=gravar({...t,...n});await Promise.all([p1,p2]);if(!Object.keys(t).length)lembrar(false);L(`${Object.keys(n).length} aluno(s) carregado(s).`)}catch{L('Não consegui abrir: o arquivo não é uma cópia deste app ou o navegador não deixou salvar.')}};
+// recebe os alunos de um arquivo aberto neste computador (origem 'null' = arquivo local); só acrescenta, nunca troca
+let recebeu=false;addEventListener('message',async e=>{if(recebeu||!window.opener||e.source!==window.opener||e.origin!=='null'||e.data?.app!=='pareceres-da-turma')return;recebeu=true;e.source.postMessage('pareceres-recebido','*');
+ try{const{alunos:n,turmas:nt}=validar(e.data);await chain;const t=ler(),novos=Object.fromEntries(Object.entries(n).filter(([id])=>!t[id])),q=Object.keys(novos).length;
+  if(!q)return L('Esses alunos já estão neste site. Nada foi alterado.');
+  if(!confirm(`Trazer ${q} aluno(s) para este site?`))return L('Nada foi alterado.');
+  await gravarT({...nt,...lerT()});await gravar({...t,...novos});if(!Object.keys(t).length)lembrar(false);L(`${q} aluno(s) carregado(s) e salvos neste navegador.`)}catch{L('Não consegui trazer os alunos.')}});
 let del=0;function resetDel(){del=0;$('apagar').textContent='Apagar aluno'}
 $('apagar').onclick=async()=>{if(!del){del=1;$('apagar').textContent='Confirmar: apagar para sempre';setTimeout(resetDel,6000);return}const id=sel;resetDel();delete pend[id];try{await chain;await db.doc(id).delete();delete al[id];sel=null;ver=false;tela();if(location.hash==='#aluno')location.hash='turma'}catch{$('pmsg').textContent='Não consegui apagar.'}};
 $('pdf').onclick=()=>{const a=cur(sel),f=falta(a),m=t=>$('pmsg').textContent=t+(f.length?' Ainda falta: '+f.join(', ')+'.':'');baixar([a],'Parecer 2026 - '+(a.nome||'aluno'),m)};
